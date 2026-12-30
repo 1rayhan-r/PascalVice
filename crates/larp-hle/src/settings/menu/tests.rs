@@ -1391,3 +1391,13 @@ fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
         assert!(v.info.notice.as_ref().unwrap().contains("not installed"));
     }
 }
+
+#[test]
+fn only_the_upscalers_mode_says_what_is_rendered() {
+    let size = Some((1712, 720));
+    let said = super::view::renders_at("upscaler_mode", size);
+    assert_eq!(said, Some(("Renders at".into(), "1712×720".into())));
+    assert_eq!(super::view::renders_at("upscaler", size), None);
+    // The title's own upscaler, or no frame reset yet.
+    assert_eq!(super::view::renders_at("upscaler_mode", None), None);
+}
