@@ -48,7 +48,7 @@ pub struct Setting {
     pub control: Control,
     /// Differs from its default.
     pub changed: bool,
-    /// "Next start", "vice.exe".
+    /// "Next start", "PascalVice".
     pub tag: Option<Tag>,
 }
 
