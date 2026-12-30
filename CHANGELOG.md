@@ -18,6 +18,11 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
   time. The others, such as colour unpacking and fades, got a value 50 % too large. Values are now rounded down to 80,
   100, 125, 150, 200 or 250 ms. Not yet tested in the game.
 
+**Fixed**
+
+- One broken value (NaN or infinity) in the bounced light or reflections no longer stays in the picture's history and
+  is carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
