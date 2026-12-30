@@ -4,6 +4,15 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+**Fixed**
+
+- Raising the simulation step limit (`LARP_SIM_STEP_CAP_MS`, 100 ms from the launcher) no longer changes unrelated
+  parts of the game. The game keeps that number in one place for 64 instructions, only three of which limit a frame's
+  time. The others, such as colour unpacking and fades, got a value 50 % too large. Values are now rounded down to 80,
+  100, 125, 150, 200 or 250 ms. Not yet tested in the game.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
