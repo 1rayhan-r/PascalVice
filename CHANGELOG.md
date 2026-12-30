@@ -4,6 +4,10 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+- F10 shows the resolution the game renders at before upscaling again: select "Upscaling mode" and see "Renders at".
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
