@@ -19,9 +19,13 @@
 //! first one of a list is drained too: how many the list before it left in
 //! flight is not known while lists are recorded side by side. Nothing but
 //! these dispatches is counted: other draws may be in flight between.
+//!
+//! With the switch set, a test may change `n` while the title runs: a line
+//! `drain=<n>|off|default` in the file of `LARP_LIVE_SWITCHES`
+//! (`crate::live`), so that what each costs is measured in one session.
 
 use std::sync::LazyLock;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 
 use windows::Win32::Graphics::Direct3D12::*;
 
@@ -111,6 +115,51 @@ pub(crate) fn on() -> bool {
     DRAIN.is_some()
 }
 
+/// What a test asked for in place of the switch's own count: [`OWN`], [`OFF`]
+/// or a count.
+static ASKED: AtomicU32 = AtomicU32::new(OWN);
+const OWN: u32 = 0;
+const OFF: u32 = u32::MAX;
+
+/// What the last `drain=` line of a test's file asks for, if it says so.
+fn line(text: &str) -> Option<u32> {
+    text.lines().rev().find_map(|line| {
+        let (name, value) = line.split_once('=')?;
+        if !name.trim().eq_ignore_ascii_case("drain") {
+            return None;
+        }
+        match value.trim().to_ascii_lowercase().as_str() {
+            "default" => Some(OWN),
+            "off" | "0" => Some(OFF),
+            n => n.parse().ok().filter(|&n| n != OWN && n != OFF),
+        }
+    })
+}
+
+/// A test's file was read: the count it asks for goes from the next dispatch
+/// on. Nothing without the switch, which says whose dispatches are meant.
+pub(crate) fn asked(text: &str) {
+    let (Some(drain), Some(n)) = (DRAIN.as_ref(), line(text)) else { return };
+    if ASKED.swap(n, Relaxed) != n {
+        let now = match n {
+            OWN => drain.every.to_string(),
+            OFF => "off".to_owned(),
+            n => n.to_string(),
+        };
+        tracing::info!(most_in_flight = now, "mesh drain (LARP_MESH_DRAIN): changed by the live switches");
+    }
+}
+
+/// The count that goes now, for a switch that says `own`; `None` for no
+/// drains.
+fn every(own: u32, asked: u32) -> Option<u32> {
+    match asked {
+        OWN => Some(own),
+        OFF => None,
+        n => Some(n),
+    }
+}
+
 /// Since the start: dispatches of the programs named, and drains.
 static DISPATCHES: AtomicU64 = AtomicU64::new(0);
 static DRAINS: AtomicU64 = AtomicU64::new(0);
@@ -174,9 +223,14 @@ fn drain_before<'a>(
     records: u32,
 ) -> Option<&'a str> {
     let asked = DRAIN.as_ref()?;
+    let Some(every) = every(asked.every, ASKED.load(Relaxed)) else {
+        // Unknown again, so that the first one after it is drained.
+        *last = (0, 0);
+        return None;
+    };
     let program = hashes.find(|h| asked.has(h))?;
     let dispatches = DISPATCHES.fetch_add(1, Relaxed) + 1;
-    let (due, kept) = step(*last, list.id(), asked.every, records);
+    let (due, kept) = step(*last, list.id(), every, records);
     *last = kept;
     if !due {
         return Some(program);
@@ -297,6 +351,22 @@ mod tests {
             [true, false, true, true, true, false, true]
         );
         assert_eq!(drained(8, &[u32::MAX, u32::MAX, 1]), [true, true, true]);
+    }
+
+    #[test]
+    fn a_line_of_a_tests_file_changes_the_count() {
+        assert_eq!(line(""), None);
+        assert_eq!(line("all=1\nwaits=0"), None);
+        assert_eq!(line("drain=32\r\nall=1"), Some(32));
+        assert_eq!(line("drain=32\n Drain = off "), Some(OFF));
+        assert_eq!(line("drain=0"), Some(OFF));
+        assert_eq!(line("drain=8\ndrain=default"), Some(OWN));
+        // What is no count leaves the line before it.
+        assert_eq!(line("drain=64\ndrain=some\ndrain=-1"), Some(64));
+        assert_eq!(line(&format!("drain={}", u32::MAX)), None);
+        assert_eq!(every(8, OWN), Some(8));
+        assert_eq!(every(8, 32), Some(32));
+        assert_eq!(every(8, OFF), None);
     }
 
     #[test]
