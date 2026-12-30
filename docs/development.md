@@ -45,3 +45,14 @@ cargo test --locked -p larp-gpu --lib -- --test-threads=1
 ```
 
 These are examples, not a claim that every command passes on every host or commit. Use tests for the crate you changed. Report any missing SDK/compiler, pre-existing failures, or runtime coverage you couldn't obtain. For shader changes, check compilation, cache invalidation, and selected replacement in a controlled run. For graphics and performance claims, use the [benchmark protocol](benchmarking.md).
+
+## Comparing settings inside one game session
+
+Set `LARP_LIVE_SWITCHES = <file>` in the launcher's ini. The engine rereads that file while the game runs, so two settings can be compared in the same place without a restart. Write every value out each time: removing a line does not undo it.
+
+| Line | Effect |
+| --- | --- |
+| `<name>=0` or `<name>=1` | Turns a switch from the list in `crates/larp-gpu/src/live.rs` off or on |
+| `mesh_indexed=0` or `=1` | Indexed mesh drawing, where `LARP_MESH_INDEXED` allows it |
+| `drain=<n>`, `off` or `default` | How many emulated mesh draws may be in flight. Works only if `LARP_MESH_DRAIN` was set at launch |
+| `drain=<n>@<program,program>` or `@all` | The same for the named programs only |
