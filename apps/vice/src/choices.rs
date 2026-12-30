@@ -214,7 +214,7 @@ pub static QUESTIONS: [Question; 13] = [
     Question {
         key: "hang_guard",
         label: "Hang workaround",
-        hint: "For GTX 10 cards that crash with 0x887A0006. It helped one player; it is not a proven fix. On costs about 16% of the frame rate. Leave it off if you have no crashes.",
+        hint: "For GTX 10 cards that crash with 0x887A0006. It helped two players; it is not a proven fix. On costs about 16% of the frame rate. Leave it off if you have no crashes.",
         answers: &[
             answer("off", "Off", &[]),
             answer("on", "On (slower)", &[("LARP_MESH_DRAIN", "all:8")]),
@@ -226,8 +226,9 @@ pub static QUESTIONS: [Question; 13] = [
 const ADDONS: usize = 10;
 /// Where [`QUESTIONS`] keeps the survey answer.
 pub const SHARE: usize = 11;
-#[cfg(test)]
-const HANG_GUARD: usize = 12;
+/// Where [`QUESTIONS`] keeps the hang workaround, and its answer "on".
+pub const HANG_GUARD: usize = 12;
+pub const GUARDED: usize = 1;
 const UPSCALER: usize = 1;
 const FRAMES: usize = 2;
 #[cfg(test)]
@@ -375,6 +376,14 @@ impl Choices {
         }
     }
 
+    /// Whether nothing asks for the hang workaround: not its row, and no line
+    /// of the player's own, whatever it says.
+    pub fn unguarded(&self) -> bool {
+        let row = self.switches().into_iter().map(|(name, _)| name);
+        let own = self.extras.iter().map(|(name, _)| name.as_str());
+        !row.chain(own).any(|name| name == "LARP_MESH_DRAIN")
+    }
+
     /// The answers `vice.ini` holds; `self`'s where it has none, or none that
     /// is known.
     pub fn with(mut self, text: &str) -> Self {
@@ -472,6 +481,19 @@ mod tests {
         assert!(!tested().shares());
         assert!(tested().with("share = on\r\n").shares());
         assert!(tested().with("share = on").text().contains("share = on"));
+    }
+
+    #[test]
+    fn the_hang_workaround_is_offered_only_where_nothing_asks_for_it() {
+        assert_eq!(QUESTIONS[HANG_GUARD].key, "hang_guard");
+        assert_eq!(QUESTIONS[HANG_GUARD].answers[GUARDED].name, "on");
+        let mut c = tested();
+        assert!(c.unguarded());
+        c.answers[HANG_GUARD] = GUARDED;
+        assert!(!c.unguarded());
+        // A line of the player's own stands, also one that turns it off.
+        assert!(!tested().with("LARP_MESH_DRAIN = all:32").unguarded());
+        assert!(!tested().with("LARP_MESH_DRAIN = off").unguarded());
     }
 
     #[test]
