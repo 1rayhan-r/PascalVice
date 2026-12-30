@@ -780,7 +780,7 @@ impl Window {
         };
         if !say(
             self.handle,
-            &format!("Install PascalVice {} ({:.1} MiB) in a new folder beside this one?\n\nYour local saves and settings will be copied, and this version will stay installed. The new launcher will open when ready.",
+            &format!("Install PascalVice {} ({:.1} MiB) in a new folder beside this one?\n\nYour local saves and settings will be copied, and the prepared shaders too if the drive has room. This version will stay installed. The new launcher will open when ready.",
                 offer.version, offer.bytes as f64 / 1_048_576.0),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         ) {
@@ -791,7 +791,7 @@ impl Window {
             return;
         }
         self.installing_update(true);
-        self.explain("Downloading and verifying the official GitHub release…");
+        self.explain("Downloading and verifying the official GitHub release, then copying your saves and prepared shaders. The copy can take a while.");
         let window = self.handle as isize;
         let folders = self.at.clone();
         std::thread::spawn(move || send(window as HWND, UPDATE_INSTALLED, update::install(&folders, &offer)));

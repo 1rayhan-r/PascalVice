@@ -19,6 +19,9 @@ pub const RELEASES: &str = "https://github.com/CheatoOfficial/PascalVice/release
 pub const DISABLE_STARTUP_CHECK: &str = "PascalVice.update-off";
 const LATEST: &str = "https://api.github.com/repos/CheatoOfficial/PascalVice/releases/latest";
 const MAX_JSON: u64 = 1024 * 1024;
+/// The longest a download may take. A slow line gets its time; one that stands
+/// still is given up on much sooner, see [`curl`].
+const DOWNLOAD_SECONDS: u32 = 2 * 60 * 60;
 const MAX_ZIP: u64 = 512 * 1024 * 1024;
 const MAX_EXPANDED: u64 = 1024 * 1024 * 1024;
 const REPARSE: u32 = 0x0400;
@@ -103,6 +106,8 @@ fn select(json: &Value, installed: &str) -> io::Result<Option<Offer>> {
     }))
 }
 
+/// Windows' own curl, for at most `seconds`. It also gives up after a minute
+/// below 1 KB/s.
 fn curl(limit: u64, seconds: u32) -> io::Result<Command> {
     let system = std::env::var_os("SystemRoot")
         .ok_or_else(|| invalid("Windows system directory not found."))?;
@@ -123,6 +128,10 @@ fn curl(limit: u64, seconds: u32) -> io::Result<Command> {
         "8",
         "--max-time",
         &seconds.to_string(),
+        "--speed-limit",
+        "1024",
+        "--speed-time",
+        "60",
         "--max-filesize",
         &limit.to_string(),
         "--user-agent",
@@ -306,6 +315,53 @@ fn copy_state(from: &Folders, to: &Path) -> io::Result<()> {
     }
 }
 
+/// Room that has to stay free on the drive after the shaders are copied.
+const SPARE: u64 = 10 << 30;
+
+/// Takes the prepared shaders along, so that an update does not begin with the
+/// long first preparation again. Only what a new engine checks by itself: the
+/// translated shaders and the pipelines, which are named after what they were
+/// made from. The converted 3D models are named after the title's shaders
+/// alone, so they go along only if the parts that made them are the same.
+/// `prepared.txt` stays behind: the new copy prepares what is missing.
+///
+/// Nothing here may stop an update. What cannot be copied is made again.
+fn copy_shaders(from: &Folders, to: &Path, free: Option<u64>) {
+    let mut parts = vec!["cache/shaders", "cache/pipelines"];
+    let same = |part: &str| {
+        let part = Path::new("engine").join(part);
+        matches!((fs::read(from.root.join(&part)), fs::read(to.join(&part))), (Ok(a), Ok(b)) if a == b)
+    };
+    if same("d3d12.dll") && same("meshemu/tools/meshemu-conv.exe") {
+        parts.push("engine/meshemu/cache");
+    }
+    parts.retain(|part| from.root.join(part).is_dir() && !to.join(part).exists());
+    let needed = parts.iter().try_fold(0, |sum, part| Some(sum + size(&from.root.join(part))?));
+    if !matches!((needed, free), (Some(needed), Some(free)) if free >= needed + SPARE) {
+        return;
+    }
+    for part in parts {
+        let new = to.join(part);
+        let copied = new
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| copy_data(&from.root.join(part), &new));
+        if copied.is_err() {
+            // Within the private staging folder, and made by this copy.
+            let _ = fs::remove_dir_all(&new);
+        }
+    }
+}
+
+/// The bytes of all files in a folder; `None` if a part cannot be read.
+fn size(folder: &Path) -> Option<u64> {
+    fs::read_dir(folder).ok()?.try_fold(0, |sum, item| {
+        let item = item.ok()?;
+        let meta = item.metadata().ok()?;
+        Some(sum + if meta.is_dir() { size(&item.path())? } else { meta.len() })
+    })
+}
+
 fn verify(file: &Path, offer: &Offer) -> io::Result<File> {
     let mut file = File::open(file)?;
     if file.metadata()?.len() != offer.bytes {
@@ -365,7 +421,7 @@ pub fn install(from: &Folders, offer: &Offer) -> io::Result<PathBuf> {
     {
         let mut file = OpenOptions::new().write(true).create_new(true).open(&zip)?;
         receive(
-            curl(offer.bytes, 300)?.args(["--", &offer.url]),
+            curl(offer.bytes, DOWNLOAD_SECONDS)?.args(["--", &offer.url]),
             &mut file,
             offer.bytes,
         )?;
@@ -394,6 +450,7 @@ fn install_archive(
         ));
     }
     copy_state(from, layout)?;
+    copy_shaders(from, layout, crate::system::free_space(layout));
     // Windows refuses to replace an existing directory here, even if it
     // appeared after our initial check.
     fs::rename(layout, destination)?;
@@ -589,7 +646,6 @@ mod tests {
         fs::write(old.root.join("PascalVODKA.ini"), "LARP_HITCH_MS = 70").unwrap();
         fs::write(old.root.join("vice.ini"), "older").unwrap();
         fs::write(old.root.join(DISABLE_STARTUP_CHECK), []).unwrap();
-        fs::create_dir(old.root.join("cache")).unwrap();
         let offer = fixture(&archive, &[]);
         let exe = install_archive(&old, &offer, &archive, &stage, &new).unwrap();
         assert_eq!(exe, new.join("PascalVice.exe"));
@@ -609,6 +665,46 @@ mod tests {
             "original"
         );
         assert!(!old.answers().exists());
+    }
+
+    #[test]
+    fn shaders_go_along_only_where_the_new_engine_can_use_them() {
+        let t = temp();
+        let old = Folders {
+            root: t.0.join("old"),
+        };
+        let write = |root: &Path, file: &str, text: &str| {
+            let file = root.join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        for file in ["cache/shaders/00/a", "cache/pipelines/blobs/b", "cache/images/c", "cache/dstorage/d",
+            "cache/prepared.txt", "engine/meshemu/cache/e"]
+        {
+            write(&old.root, file, "old");
+        }
+        let engine = |root: &Path, tool: &str| {
+            write(root, "engine/d3d12.dll", "same");
+            write(root, "engine/meshemu/tools/meshemu-conv.exe", tool);
+        };
+        engine(&old.root, "one");
+        let (same, other, full) = (t.0.join("same"), t.0.join("other"), t.0.join("full"));
+        engine(&same, "one");
+        engine(&other, "two");
+        engine(&full, "one");
+        copy_shaders(&old, &same, Some(u64::MAX));
+        copy_shaders(&old, &other, Some(u64::MAX));
+        copy_shaders(&old, &full, Some(SPARE));
+        for new in [&same, &other] {
+            assert!(new.join("cache/shaders/00/a").is_file() && new.join("cache/pipelines/blobs/b").is_file());
+            for left in ["images", "dstorage", "prepared.txt"] {
+                assert!(!new.join("cache").join(left).exists());
+            }
+        }
+        assert!(same.join("engine/meshemu/cache/e").is_file());
+        assert!(!other.join("engine/meshemu/cache").exists(), "models of another converter");
+        assert!(!full.join("cache").exists(), "no room on the drive");
+        assert!(old.root.join("cache/shaders/00/a").is_file());
     }
 
     #[test]
