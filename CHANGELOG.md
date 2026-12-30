@@ -11,6 +11,13 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 - The upscaler, its mode, frame generation, the frame generator and sharpening can be changed in F10 again. The launcher locked them. A change made in the game stays, and the launcher shows it at the next start; another answer in the launcher replaces it. With a frame-rate target on, the upscaling mode and frame generation stay with the target. A `LARP_` line of your own in the settings file still locks its row. ([#1](https://github.com/CheatoOfficial/PascalVice/issues/1))
 - Added a launcher row for VSync, off by default, and an 80% step to the upscaling mode in F10, which is the launcher's "Quality+".
 
+**Fixed**
+
+- Raising the simulation step limit (`LARP_SIM_STEP_CAP_MS`, 100 ms from the launcher) no longer changes unrelated
+  parts of the game. The game keeps that number in one place for 64 instructions, only three of which limit a frame's
+  time. The others, such as colour unpacking and fades, got a value 50 % too large. Values are now rounded down to 80,
+  100, 125, 150, 200 or 250 ms. Not yet tested in the game.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
