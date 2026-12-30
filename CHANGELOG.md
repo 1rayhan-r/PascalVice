@@ -20,8 +20,8 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 **Fixed**
 
-- One broken value (NaN or infinity) in the bounced light or reflections no longer stays in the picture's history and
-  is carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
+- One broken value (NaN or infinity) in the bounced light or reflections no longer stays in the picture's
+  history, so it is not carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
 
 - The log now says, at most every 30 seconds, how often the game ran out of decoded sound while it still had some to
   decode. This is to help judge reports of crackling or missing sound. It changes no sound.
