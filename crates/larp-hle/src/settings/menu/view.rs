@@ -149,7 +149,7 @@ fn setting(s: &State, item: Item) -> Setting {
             let tag = if let Some(text) = framegen::report(s, key).tag {
                 Some(Tag { text, warn: true })
             } else if opt.env.is_some() && !def.at_launch() {
-                Some("vice.exe".into())
+                Some("PascalVice".into())
             } else if opt.held().is_some() {
                 Some("Raw reflections".into())
             } else if waits_for_start(s, opt, saved) {
@@ -167,7 +167,7 @@ fn setting(s: &State, item: Item) -> Setting {
                 return Setting {
                     label: controls::words(id).0.into(),
                     control: Control::Fixed(value.into()),
-                    tag: Some("vice.exe".into()),
+                    tag: Some("PascalVice".into()),
                     changed: false,
                 };
             }
@@ -194,7 +194,7 @@ fn fixed_info(title: &str, about: &str, var: &str) -> Info {
     Info {
         title: title.into(),
         about: format!(
-            "{about} Fixed when the game starts: change it in vice.exe, or with a line {var} = value in vice.ini."
+            "{about} Fixed when the game starts: change it in PascalVice.exe, or with a line {var} = value in PascalVice.ini."
         ),
         ..Info::default()
     }

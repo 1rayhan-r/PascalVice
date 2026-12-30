@@ -96,7 +96,7 @@ fn long_values_leave_room_for_the_label_tag_and_dot() {
         label: "Texture distance, medium mat.".into(),
         control: Control::Fixed("1920×1080".into()),
         changed: true,
-        tag: Some("vice.exe".into()),
+        tag: Some("PascalVice".into()),
     };
     let bounds = control_rect(&setting.control, 0.0);
     assert_eq!(label(&setting, bounds).text, setting.label);
