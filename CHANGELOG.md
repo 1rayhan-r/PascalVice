@@ -8,6 +8,7 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 - Renamed the launcher, window and in-game labels to PascalVice and applied the violet launcher theme. New builds write `PascalVice.ini` and can still read prior settings files.
 - Added startup checks and a **Check for updates** button for official stable GitHub releases. Installation requires confirmation, verifies the release ZIP, and opens a new copy while retaining the original. See the [update guide](docs/support.md#updating-pascalvice).
+- An update takes the prepared shaders along if the drive has room, so the long first preparation is not repeated in full. Not yet tested with a real update.
 - The upscaler, its mode, frame generation, the frame generator and sharpening can be changed in F10 again. The launcher locked them. A change made in the game stays, and the launcher shows it at the next start; another answer in the launcher replaces it. With a frame-rate target on, the upscaling mode and frame generation stay with the target. A `LARP_` line of your own in the settings file still locks its row. ([#1](https://github.com/CheatoOfficial/PascalVice/issues/1))
 - Added a launcher row for VSync, off by default, and an 80% step to the upscaling mode in F10, which is the launcher's "Quality+".
 
