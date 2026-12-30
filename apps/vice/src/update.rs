@@ -203,17 +203,13 @@ fn entry_path(name: &str) -> io::Result<PathBuf> {
             .to_str()
             .unwrap();
         let allowed = if path.components().count() == 1 {
+            // Any top-level text: a later release may add one (NOTICE.md), and
+            // this launcher must still accept it. None can be settings or saves.
             matches!(
                 first,
-                "PascalVice.exe"
-                    | "README.md"
-                    | "CHANGELOG.md"
-                    | "CREDITS.md"
-                    | "LICENSE"
-                    | "engine"
-                    | "tools"
-                    | "docs"
-            )
+                "PascalVice.exe" | "LICENSE" | "engine" | "tools" | "docs"
+            ) || first.ends_with(".md")
+                || first.ends_with(".txt")
         } else {
             matches!(first, "engine" | "tools" | "docs")
         };
@@ -487,6 +483,18 @@ mod tests {
         ] {
             assert!(entry_path(name).is_err(), "{name}");
         }
+        for name in [
+            "PascalVice.ini",
+            "PascalVice.update-off",
+            "vice.ini",
+            "other.exe",
+            "data",
+        ] {
+            assert!(entry_path(&format!("PascalVice/{name}")).is_err(), "{name}");
+        }
+        for name in ["README.md", "NOTICE.md", "THIRD-PARTY-NOTICES.txt"] {
+            assert!(entry_path(&format!("PascalVice/{name}")).is_ok(), "{name}");
+        }
         assert!(entry_path("PascalVice/").unwrap().as_os_str().is_empty());
         assert_eq!(
             entry_path("PascalVice/engine/vodka.exe").unwrap(),
@@ -542,6 +550,28 @@ mod tests {
             bytes: bytes.len() as u64,
             digest: format!("{:x}", Sha256::digest(bytes)),
         }
+    }
+
+    #[test]
+    #[ignore = "needs a package from scripts/build.ps1, named in PASCALVICE_ZIP"]
+    fn installs_a_real_package() {
+        let zip = PathBuf::from(std::env::var_os("PASCALVICE_ZIP").unwrap());
+        let bytes = fs::read(&zip).unwrap();
+        let offer = Offer {
+            version: "0.10.0".into(),
+            url: String::new(),
+            bytes: bytes.len() as u64,
+            digest: format!("{:x}", Sha256::digest(bytes)),
+        };
+        let t = temp();
+        let old = Folders {
+            root: t.0.join("old"),
+        };
+        let stage = t.0.join("stage");
+        fs::create_dir(&old.root).unwrap();
+        fs::create_dir(&stage).unwrap();
+        let exe = install_archive(&old, &offer, &zip, &stage, &t.0.join("new")).unwrap();
+        assert!(exe.is_file());
     }
 
     #[test]
