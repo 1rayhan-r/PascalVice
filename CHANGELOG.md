@@ -4,6 +4,14 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+**Optional**
+
+- `alpha_air=1` in `engine/ambient-live.txt` (or `LARP_AMBIENT_ALPHA_AIR = 1`) limits the light that see-through things
+  such as floating dust take. It removed the bright specks by day in motel room 06 on a GTX 1080 Ti. Other places are
+  not checked yet, so it is off by default. From deVIant-2 0.4.6 by DanShag.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
