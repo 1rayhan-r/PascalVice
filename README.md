@@ -6,7 +6,7 @@
 
 **Graphics compatibility research and a working compatibility layer for NVIDIA Pascal and the GTX 10 series.** PascalVice is the standalone continuation of PascalVODKA. This repository holds the source code, project notes, reproducible graphics tests, and public issue tracking.
 
-[Download the build](https://github.com/CheatoOfficial/PascalVice/releases/latest) · [Report an issue](https://github.com/CheatoOfficial/PascalVice/issues) · [Cheato](https://chea.to/)
+[Download the build](https://github.com/CheatoOfficial/PascalVice/releases/latest) · [Report an issue](https://github.com/CheatoOfficial/PascalVice/issues) · [Cheato Git mirror](https://git.chea.to/cheato/PascalVice) · [GTA Hub mirror](https://git.gtahub.st/CheatoOfficial/PascalVice) · [Cheato](https://chea.to/)
 
 > **Latest release:** [PascalVice 0.9.22](https://github.com/CheatoOfficial/PascalVice/releases/tag/v0.9.22) — the current tested build, carried over from PascalVODKA 0.9.22. The package keeps the `PascalVODKA.exe` launcher name for this release. Source for this release is in this repository at the `v0.9.22` tag.
 
