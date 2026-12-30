@@ -87,6 +87,39 @@ const SWITCHES: [(&str, &str); 31] = [
     ("LARP_STREAM_SCORE", "1"),
 ];
 
+/// The section of the engine's settings that has all the rows the launcher
+/// suggests a value for.
+const ROWS_IN: &str = "[picture]";
+
+/// The value of `key` in the text of an ini file; the last line counts, as in
+/// the engine.
+fn ini_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    text.lines()
+        .filter_map(|line| line.split_once('='))
+        .filter(|(name, _)| name.trim().trim_start_matches('\u{feff}') == key)
+        .map(|(_, value)| value.trim())
+        .last()
+}
+
+/// The text with `key` set to `value`: in place, or as a new line in `section`.
+fn ini_with(text: &str, section: &str, key: &str, value: &str) -> String {
+    let end = if text.contains("\r\n") || text.is_empty() { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let line = format!("{key} = {value}");
+    let is_key = |l: &String| l.split_once('=').is_some_and(|(name, _)| name.trim() == key);
+    if let Some(at) = lines.iter().rposition(is_key) {
+        lines[at] = line;
+    } else if let Some(at) = lines
+        .iter()
+        .position(|l| l.trim().trim_start_matches('\u{feff}') == section)
+    {
+        lines.insert(at + 1, line);
+    } else {
+        lines.extend([section.to_owned(), line]);
+    }
+    lines.join(end) + end
+}
+
 /// What the note on the prepared shaders ends with if there were converted 3D
 /// models too.
 const MODELS: &str = " with 3D models";
@@ -254,9 +287,58 @@ impl Folders {
         let settings = self.settings(choices);
         if !settings.exists() {
             fs::create_dir_all(settings.parent().expect("a file in a folder"))?;
-            fs::write(settings, FIRST_SETTINGS)?;
+            fs::write(&settings, FIRST_SETTINGS)?;
+        }
+        self.suggest(choices)
+    }
+
+    /// The values the launcher last wrote into the engine's settings.
+    fn suggested(&self, choices: &Choices) -> PathBuf {
+        self.data(choices).join("launcher-rows.ini")
+    }
+
+    /// Writes the answers that F10 has a row for into the engine's settings:
+    /// only those that are new since the last start, so that a change made in
+    /// the game stays until the player gives another answer here.
+    fn suggest(&self, choices: &Choices) -> io::Result<()> {
+        let (settings, note) = (self.settings(choices), self.suggested(choices));
+        // A stray byte in a comment is no reason not to start.
+        let mut text = String::from_utf8_lossy(&fs::read(&settings)?).into_owned();
+        let mut last = fs::read_to_string(&note).unwrap_or_default();
+        let (text_was, last_was) = (text.clone(), last.clone());
+        let given = self.switches(choices);
+        for (key, value) in choices.rows(given.iter().map(|(k, v)| (k.as_str(), v.as_str()))) {
+            if ini_value(&last, key) != Some(value.as_str()) || ini_value(&text, key).is_none() {
+                text = ini_with(&text, ROWS_IN, key, &value);
+                last = ini_with(&last, "[given]", key, &value);
+            }
+        }
+        if text != text_was {
+            // Whole or not at all: the file also has the player's own settings.
+            let new = settings.with_extension("ini.new");
+            fs::write(&new, text)?;
+            fs::rename(new, settings)?;
+        }
+        if last != last_was {
+            fs::write(note, last)?;
         }
         Ok(())
+    }
+
+    /// The answers with what the player changed in the game since the last start.
+    pub fn followed(&self, mut choices: Choices) -> Choices {
+        let text = fs::read_to_string(self.settings(&choices)).unwrap_or_default();
+        let last = fs::read_to_string(self.suggested(&choices)).unwrap_or_default();
+        let given = self.switches(&choices);
+        for (key, value) in choices.rows(given.iter().map(|(k, v)| (k.as_str(), v.as_str()))) {
+            // An answer edited in the file since then counts more than the game's.
+            if ini_value(&last, key) == Some(value.as_str())
+                && let Some(now) = ini_value(&text, key)
+            {
+                choices.follow(key, now);
+            }
+        }
+        choices
     }
 
     /// The engine's environment.
@@ -276,18 +358,29 @@ impl Folders {
             ),
             ("LARP_RESOLUTION".into(), format!("{w}x{h}").into()),
         ];
+        for (name, value) in self.switches(choices) {
+            // Those the engine's menu has a row for are in its settings file
+            // instead ([`Self::suggest`]): a switch would lock the row.
+            if choices.row(&name).is_none() {
+                all.retain(|(n, _)| *n != name);
+                all.push((name, value.into()));
+            }
+        }
+        all
+    }
+
+    /// The baseline, the answers and the player's own lines, each switch once.
+    fn switches(&self, choices: &Choices) -> Vec<(String, String)> {
+        let mut all: Vec<(String, String)> = Vec::new();
         let given = SWITCHES
             .into_iter()
-            .map(|(k, v)| (k, v.to_owned()))
-            .chain(choices.switches());
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .chain(choices.switches().into_iter().map(|(k, v)| (k.to_owned(), v)))
+            .chain(choices.extras.iter().cloned());
         for (name, value) in given {
-            // An answer overrides the baseline's value for the same switch.
-            all.retain(|(n, _)| n != name);
-            all.push((name.to_owned(), value.into()));
-        }
-        for (name, value) in &choices.extras {
-            all.retain(|(n, _)| n != name);
-            all.push((name.clone(), value.into()));
+            // A later one overrides an earlier one.
+            all.retain(|(n, _)| *n != name);
+            all.push((name, value));
         }
         all
     }
@@ -566,7 +659,10 @@ mod tests {
         let map: HashMap<_, _> = plain.iter().cloned().collect();
         assert_eq!(map.len(), plain.len());
         assert_eq!(map["LARP_RESOLUTION"], "1664x936");
-        assert_eq!(map["LARP_FRAME_GENERATION"], "2x");
+        // F10 has rows for these: they go into the engine's settings.
+        for row in ["LARP_UPSCALER", "LARP_UPSCALER_SCALE", "LARP_FRAME_GENERATION", "LARP_FRAME_GENERATOR", "LARP_SHARPENING"] {
+            assert!(!map.contains_key(row), "{row}");
+        }
         assert_eq!(map["LARP_CACHE_DIR"], r"C:\BudgetVice\cache");
         assert_eq!(at.cache(&c), at.root.join("cache"));
         // The night answer overrides the baseline's skip list, once.
@@ -581,7 +677,10 @@ mod tests {
         faster.answers[night] = 1;
         faster.answers[target] = 4; // 120 fps, frame generation Auto
         let faster: HashMap<_, _> = at.environment(&faster).into_iter().collect();
-        assert_eq!(faster.len(), map.len() + 2);
+        // The target changes the scale and the multiplier, so they stay fixed.
+        assert_eq!(faster.len(), map.len() + 4);
+        assert_eq!(faster["LARP_FRAME_GENERATION"], "2x");
+        assert_eq!(faster["LARP_UPSCALER_SCALE"], "0.8");
         assert_eq!(faster["LARP_SKIP_PIPELINES"], "f22a76fcb967ee59,b58eb3ca6ee46427,f607780aa8e502d0");
         assert_eq!(faster["LARP_TARGET_SHOWN"], "120");
         assert_eq!(faster["LARP_TARGET_FG"], "auto");
@@ -606,10 +705,62 @@ mod tests {
         let t = Temp::new("first");
         t.0.make(&choices()).unwrap();
         let settings = t.0.settings(&choices());
-        assert_eq!(fs::read_to_string(&settings).unwrap(), FIRST_SETTINGS);
-        fs::write(&settings, "[picture]\n").unwrap();
+        let first = fs::read_to_string(&settings).unwrap();
+        for line in FIRST_SETTINGS.lines() {
+            assert!(first.contains(line), "{line}");
+        }
+        for (key, value) in [
+            ("upscaler", "fsr"),
+            ("upscaler_mode", "0.8"),
+            ("frame_generation", "2x"),
+            ("frame_generator", "mvfg"),
+            ("upscaler_sharpening", "off"),
+        ] {
+            assert_eq!(ini_value(&first, key), Some(value), "{key}");
+        }
+        let changed = first.replace("motion_blur = off", "motion_blur = on");
+        fs::write(&settings, &changed).unwrap();
         t.0.make(&choices()).unwrap();
-        assert_eq!(fs::read_to_string(&settings).unwrap(), "[picture]\n");
+        assert_eq!(fs::read_to_string(&settings).unwrap(), changed);
+    }
+
+    #[test]
+    fn a_change_in_the_game_stays_until_the_launcher_gets_another_answer() {
+        let t = Temp::new("rows");
+        let mut c = choices();
+        t.0.make(&c).unwrap();
+        let settings = t.0.settings(&c);
+        let row = |key: &str| ini_value(&fs::read_to_string(&settings).unwrap(), key).map(str::to_owned);
+        let pick = |key: &str, value: &str| {
+            let text = fs::read_to_string(&settings).unwrap();
+            fs::write(&settings, ini_with(&text, ROWS_IN, key, value)).unwrap();
+        };
+        pick("upscaler_mode", "0.45"); // no answer of the launcher's
+        pick("frame_generation", "off");
+        c = t.0.followed(c);
+        let frames = QUESTIONS.iter().position(|q| q.key == "frames").unwrap();
+        assert_eq!((c.answers[0], c.answers[frames]), (1, 0));
+        t.0.make(&c).unwrap();
+        assert_eq!(row("upscaler_mode").as_deref(), Some("0.45"));
+        assert_eq!(row("frame_generation").as_deref(), Some("off"));
+        c.answers[0] = 4;
+        t.0.make(&c).unwrap();
+        assert_eq!(row("upscaler_mode").as_deref(), Some("performance"));
+        // A switch of the player's own is fixed, and the file keeps its value.
+        c.extras = vec![("LARP_UPSCALER_SCALE".into(), "0.4".into())];
+        t.0.make(&c).unwrap();
+        assert_eq!(row("upscaler_mode").as_deref(), Some("performance"));
+        assert!(t.0.environment(&c).contains(&("LARP_UPSCALER_SCALE".into(), "0.4".into())));
+    }
+
+    #[test]
+    fn a_line_of_an_ini_file_is_replaced_or_added_in_its_section() {
+        let set = |text: &str| ini_with(text, "[picture]", "upscaler", "fsr");
+        assert_eq!(set("[picture]\nupscaler = off\n[x]\n"), "[picture]\nupscaler = fsr\n[x]\n");
+        assert_eq!(set("[a]\r\nb = 1\r\n[picture]\r\nc = 2\r\n"), "[a]\r\nb = 1\r\n[picture]\r\nupscaler = fsr\r\nc = 2\r\n");
+        assert_eq!(set("[a]\nb = 1\n"), "[a]\nb = 1\n[picture]\nupscaler = fsr\n");
+        assert_eq!(set(""), "[picture]\r\nupscaler = fsr\r\n");
+        assert_eq!(ini_value("upscaler_mode = a\nupscaler=b\n upscaler = c", "upscaler"), Some("c"));
     }
 
     #[test]

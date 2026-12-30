@@ -69,11 +69,11 @@ const TICK: usize = 1;
 
 // Places and sizes for a screen at 100 %.
 const WIDTH: i32 = 468;
-const HEIGHT: i32 = 830;
+const HEIGHT: i32 = 834;
 const HEAD: i32 = 128;
 const EDGE: i32 = 24;
 const ANSWER: i32 = 158;
-const ROW: i32 = 36;
+const ROW: i32 = 34;
 const LINE: i32 = 26;
 const BUTTON: i32 = 44;
 /// How far the light around Play reaches.
@@ -315,6 +315,7 @@ impl Window {
             let mut choices = suggested.with(&at.answered());
             choices.refresh = refresh;
             choices.intel = card.to_ascii_lowercase().contains("intel");
+            choices = at.followed(choices);
             let pc = [
                 Some(if card.is_empty() { "Graphics card not found".to_owned() } else { card.clone() }),
                 memory.map(|gib| format!("{gib:.0} GB")),

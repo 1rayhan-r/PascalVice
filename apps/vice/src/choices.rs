@@ -36,7 +36,7 @@ const fn answer(
 
 const TEXTURES: usize = 4;
 
-pub static QUESTIONS: [Question; 13] = [
+pub static QUESTIONS: [Question; 14] = [
     Question {
         key: "quality",
         label: "Upscaling",
@@ -220,7 +220,40 @@ pub static QUESTIONS: [Question; 13] = [
             answer("on", "On (slower)", &[("LARP_MESH_DRAIN", "all:8")]),
         ],
     },
+    Question {
+        key: "vsync",
+        label: "VSync",
+        hint: "On stops tearing: the screen shows whole pictures only. The game can react a little later, and the frame rate cannot go above the screen's refresh rate.",
+        answers: &[
+            answer("off", "Off", &[]),
+            answer("on", "On", &[("LARP_VSYNC", "1")]),
+        ],
+    },
 ];
+
+/// Switches that the engine's menu (F10) has a row for and that the launcher
+/// only suggests: the switch, the row's key in the engine's `settings.ini`.
+/// Given as a switch, the row would be locked in the game.
+const ROWS: [(&str, &str); 5] = [
+    ("LARP_UPSCALER", "upscaler"),
+    ("LARP_UPSCALER_SCALE", "upscaler_mode"),
+    ("LARP_FRAME_GENERATION", "frame_generation"),
+    ("LARP_FRAME_GENERATOR", "frame_generator"),
+    ("LARP_SHARPENING", "upscaler_sharpening"),
+];
+
+/// A switch's value as `settings.ini` has it.
+fn row_text(switch: &str, value: &str) -> String {
+    let text = match (switch, value) {
+        ("LARP_UPSCALER_SCALE", "1.0") => "native",
+        ("LARP_UPSCALER_SCALE", "0.667") => "quality",
+        ("LARP_UPSCALER_SCALE", "0.58") => "balanced",
+        ("LARP_UPSCALER_SCALE", "0.5") => "performance",
+        ("LARP_UPSCALER_SCALE", "0.333") => "ultra performance",
+        _ => value,
+    };
+    text.to_owned()
+}
 
 /// Where [`QUESTIONS`] keeps the add-ons answer.
 const ADDONS: usize = 10;
@@ -228,6 +261,8 @@ const ADDONS: usize = 10;
 pub const SHARE: usize = 11;
 #[cfg(test)]
 const HANG_GUARD: usize = 12;
+#[cfg(test)]
+const VSYNC: usize = 13;
 const UPSCALER: usize = 1;
 const FRAMES: usize = 2;
 #[cfg(test)]
@@ -362,7 +397,7 @@ impl Choices {
             .rev()
             .find(|(w, h)| w * h <= pixels)
             .or(offered.first());
-        let mut answers = [1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+        let mut answers = [1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         answers[TEXTURES] = textures;
         Self {
             game: PathBuf::new(),
@@ -435,6 +470,49 @@ impl Choices {
         }
     }
 
+    /// The row of the engine's menu that `switch` only suggests a value for,
+    /// if it has one. A line of the player's own stays fixed, and so do the two
+    /// that a frame-rate target changes by itself.
+    pub fn row(&self, switch: &str) -> Option<&'static str> {
+        let targets = ["LARP_UPSCALER_SCALE", "LARP_FRAME_GENERATION"];
+        if self.extras.iter().any(|(name, _)| name == switch)
+            || (self.target().is_some() && targets.contains(&switch))
+        {
+            return None;
+        }
+        ROWS.iter().find(|(name, _)| *name == switch).map(|&(_, key)| key)
+    }
+
+    /// The values suggested for the rows of the engine's menu, by their keys in
+    /// `settings.ini`, out of the switches `given`.
+    pub fn rows<'a>(
+        &self,
+        given: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Vec<(&'static str, String)> {
+        given
+            .into_iter()
+            .filter_map(|(switch, value)| Some((self.row(switch)?, row_text(switch, value))))
+            .collect()
+    }
+
+    /// Takes over what the player chose in the engine's menu: the answer that
+    /// stands for `value` in the row `key`. A value no answer has is left alone.
+    pub fn follow(&mut self, key: &str, value: &str) {
+        let Some(&(switch, _)) = ROWS.iter().find(|(_, row)| *row == key) else { return };
+        let stands = |a: &Answer| {
+            a.switches.iter().any(|&(k, v)| k == switch && row_text(k, v).eq_ignore_ascii_case(value))
+        };
+        let now = self.switches().into_iter().rfind(|(k, _)| *k == switch);
+        if now.is_some_and(|(k, v)| row_text(k, &v).eq_ignore_ascii_case(value)) {
+            return;
+        }
+        for (question, answer) in QUESTIONS.iter().zip(&mut self.answers) {
+            if let Some(found) = question.answers.iter().position(stands) {
+                *answer = found;
+            }
+        }
+    }
+
     /// The engine's switches for these answers, without paths and extras.
     pub fn switches(&self) -> Vec<(&'static str, String)> {
         let mut all: Vec<(&'static str, String)> = QUESTIONS
@@ -485,6 +563,39 @@ mod tests {
         let on = tested().with("hang_guard = on\r\n");
         assert_eq!(drain(&on).as_deref(), Some("all:8"));
         assert_eq!(drain(&tested().with(&on.text())).as_deref(), Some("all:8"));
+    }
+
+    #[test]
+    fn vsync_is_off_until_asked_for_and_is_kept() {
+        assert_eq!(QUESTIONS[VSYNC].key, "vsync");
+        let on = tested().with("vsync = on\r\n");
+        assert!(tested().switches().iter().all(|(k, _)| *k != "LARP_VSYNC"));
+        assert!(on.switches().contains(&("LARP_VSYNC", "1".to_owned())));
+        assert_eq!(tested().with(&on.text()), on);
+    }
+
+    #[test]
+    fn what_the_player_picks_in_the_game_comes_back_to_the_window() {
+        let mut c = tested();
+        c.follow("upscaler_mode", "performance");
+        c.follow("upscaler", "xess");
+        c.follow("frame_generation", "off");
+        assert_eq!(QUESTIONS[0].answers[c.answers[0]].name, "low");
+        assert_eq!(QUESTIONS[UPSCALER].answers[c.answers[UPSCALER]].name, "xess");
+        assert_eq!(QUESTIONS[FRAMES].answers[c.answers[FRAMES]].name, "off");
+        // Auto already stands for these, and nothing here stands for those.
+        let mut c = tested();
+        for (key, value) in [
+            ("frame_generation", "2x"),
+            ("frame_generator", "mvfg"),
+            ("upscaler", "dlss"),
+            ("upscaler_mode", "0.45"),
+            ("upscaler_mode", "default"),
+            ("motion_blur", "on"),
+        ] {
+            c.follow(key, value);
+        }
+        assert_eq!(c, tested());
     }
 
     #[test]
@@ -613,7 +724,7 @@ mod tests {
         let mut c = tested();
         c.game = PathBuf::from(r"D:\Games = mine\Böx [1]; x");
         c.size = (2560, 1440);
-        c.answers = [3, 2, 0, 2, 0, 1, 1, 1, 1, 1, 1, 1, 1];
+        c.answers = [3, 2, 0, 2, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1];
         c.declined_admin = true;
         c.extras = vec![
             ("LARP_FRAME_RATE".into(), "120".into()),

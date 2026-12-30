@@ -515,6 +515,7 @@ pub(super) fn choice(key: &str, text: &'static str) -> Cow<'static, str> {
         // PascalVice's steps between Performance and Ultra performance.
         ("upscaler_mode", "0.4") => "40%",
         ("upscaler_mode", "0.45") => "45%",
+        ("upscaler_mode", "0.8") => "80%",
         ("lighting_preset", "file") => "File",
         ("lighting_preset", "day / indoor") => "Day / indoor",
         ("lighting_preset", "night / contrast") => "Night / contrast",
@@ -669,7 +670,7 @@ mod tests {
         assert_eq!(steps("texture_detail"), ["Quarter", "Half", "Full"]);
         assert_eq!(steps("texture_sharpness"), ["Off", "Soft", "Sharp"]);
         assert_eq!(steps("upscaler_mode"), [
-            "Ultra performance", "40%", "45%", "Performance", "Balanced", "Quality", "Ultra quality", "Native",
+            "Ultra performance", "40%", "45%", "Performance", "Balanced", "Quality", "Ultra quality", "80%", "Native",
         ]);
         assert_eq!(steps("lighting_preset"), ["File", "Day / indoor", "Night / contrast"]);
         assert_eq!(steps("neural_rendering_scale"), ["25%", "50%", "75%", "100%"]);
