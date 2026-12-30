@@ -4,6 +4,13 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+**Added**
+
+- The log now says when Windows has moved some of the game's card memory into ordinary memory, which is slow.
+  `LARP_LOG_MOVED_MEMORY=0` turns it off.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
