@@ -26,6 +26,9 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 - The log now says, at most every 30 seconds, how often the game ran out of decoded sound while it still had some to
   decode. This is to help judge reports of crackling or missing sound. It changes no sound.
 
+- Bounced light on matte surfaces far away (from roughly 80 m at 1920 pixels across) keeps more of its history, which
+  should reduce flicker on far trees at dusk. Ported from Tequila by way of SandyPascal; not yet compared in the game.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
