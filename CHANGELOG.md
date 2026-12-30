@@ -32,6 +32,10 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 - F10 shows the resolution the game renders at before upscaling again: select "Upscaling mode" and see "Renders at".
 
+- MVFG frame generation no longer compiles its shaders on the thread that shows the picture, which stopped the game for
+  about half a second. They are compiled while the game loads, or in the background when MVFG is turned on in F10; the
+  game's own frames are shown until they are ready.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
