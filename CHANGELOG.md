@@ -8,8 +8,8 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 **Fixed**
 
-- One broken value (NaN or infinity) in the bounced light or reflections no longer stays in the picture's history and
-  is carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
+- One broken value (NaN or infinity) in the bounced light or reflections is no longer kept in the picture's history and
+  gets carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
 
 ## 0.9.22 (30 December 2026)
 
