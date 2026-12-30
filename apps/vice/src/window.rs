@@ -44,7 +44,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::{PCWSTR, w};
 
 use crate::art;
-use crate::choices::{Choices, QUESTIONS, Size, extras, shape, sizes};
+use crate::choices::{Choices, GUARDED, HANG_GUARD, QUESTIONS, Size, extras, shape, sizes};
 use crate::engine::{self, Folders};
 use crate::start::{End, News, Start, obstacle};
 use crate::system::{self, Together, say, wide};
@@ -54,6 +54,9 @@ const CLASS: PCWSTR = w!("PascalVice");
 const NAME: &str = "PascalVice";
 const BY: &str = "by chea.to / Ausbloke";
 const PAGE: &str = "https://chea.to";
+/// Asked after the card stopped, where the hang workaround is not on.
+const GUARD: &str = "Turn on \"Hang workaround\" for the next start?\n\nIt has kept this crash away for two players so far, \
+but it is not a proven fix. It costs about 16% of the frame rate. You can turn it off again in this window.";
 const NEWS: u32 = WM_APP + 1;
 const END: u32 = WM_APP + 2;
 /// The search for the game's folder has ended.
@@ -977,18 +980,25 @@ impl Window {
             ShowWindow(self.handle, SW_SHOW);
             SetForegroundWindow(self.handle);
         }
+        let stopped = matches!(end, End::CardStopped(_));
         match end {
             End::Quit => {}
             End::Stopped => self.explain("Stopped. The shaders prepared so far are kept."),
             End::Failed(text, false) => {
                 say(self.handle, &text, MB_ICONERROR);
             }
-            End::Failed(text, true) => {
+            End::Failed(text, true) | End::CardStopped(text) => {
                 let text =
                     format!("{text}\n\nThe files in the folder logs may tell more. Open it?");
                 if say(self.handle, &text, MB_YESNO | MB_ICONERROR) {
                     system::open(self.at.logs());
                 }
+            }
+        }
+        if stopped && say(self.handle, GUARD, MB_YESNO | MB_ICONQUESTION) {
+            choose(self.lists[1 + HANG_GUARD], GUARDED);
+            if self.save().is_ok() {
+                self.explain("Hang workaround is on from the next start. Its row turns it off again.");
             }
         }
     }

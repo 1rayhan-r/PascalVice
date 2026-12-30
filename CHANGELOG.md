@@ -29,6 +29,9 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 - Bounced light on matte surfaces far away (from roughly 80 m at 1920 pixels across) keeps more of its history, which
   should reduce flicker on far trees at dusk. Ported from Tequila by way of SandyPascal; not yet compared in the game.
 
+- When the graphics card stops responding (0x887A0006), the launcher now offers to turn on "Hang workaround" for the
+  next start. It does not ask if the workaround is on, or if `PascalVODKA.ini` has a `LARP_MESH_DRAIN` line of your own.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
