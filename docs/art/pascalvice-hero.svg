@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">PascalVice</title>
+  <desc id="desc">An original illustration of a violet graphics processor over a coral coastal sunset and a circuit board.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".56"><stop stop-color="#080e20"/><stop offset=".56" stop-color="#1b1840"/><stop offset="1" stop-color="#301946"/></linearGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffe49a"/><stop offset=".49" stop-color="#ff987d"/><stop offset="1" stop-color="#ef5ca1"/></linearGradient>
+    <linearGradient id="chip" x2="1" y2="1"><stop stop-color="#b3b4fa"/><stop offset=".22" stop-color="#35335f"/><stop offset=".7" stop-color="#19172f"/><stop offset="1" stop-color="#654289"/></linearGradient>
+    <linearGradient id="die" x2="1" y2="1"><stop stop-color="#292657"/><stop offset="1" stop-color="#6d3a83"/></linearGradient>
+    <linearGradient id="word" x2="1" y2=".15"><stop stop-color="#c6bbff"/><stop offset="1" stop-color="#ff9aac"/></linearGradient>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0v30" fill="none" stroke="#9b87d9" stroke-opacity=".14"/></pattern>
+    <clipPath id="frame"><rect x="1" y="1" width="1198" height="388" rx="30"/></clipPath>
+    <clipPath id="solar"><circle cx="986" cy="159" r="117"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#bg)" d="M0 0h1200v390H0z"/>
+    <path fill="url(#grid)" d="M595 0h605v390H595z"/>
+    <circle cx="986" cy="159" r="143" fill="none" stroke="#ffb7bc" stroke-opacity=".34" stroke-dasharray="2 7"/>
+    <circle cx="986" cy="159" r="117" fill="url(#sun)"/>
+    <g clip-path="url(#solar)" stroke="#4c2359">
+      <path d="M850 188h275m-275 13h275m-275 17h275m-275 21h275m-275 25h275" stroke-width="4"/>
+    </g>
+    <path fill="#14142e" d="M570 303v-8h101v-18h26v-23h13v21h34v7h40v-41h28v-23h9v23h27v34h44v-91h16v-25h8v25h13v92h16v-31h24v-26h12v26h32v38h28v-52h38v-11h21v11h30v45h28v-27h68v67H570z"/>
+    <path fill="#101126" d="M0 321h1200v69H0z"/>
+    <g fill="none" stroke-width="2">
+      <path stroke="#a293de" stroke-opacity=".72" d="M716 270h-67l-25 25h-68m162-4h-52l-42 42h-86m220-26h-58l-55 55h-58m384-82h54l35-35h65m-187 63h104l47-47h91m-248 60h137l34 34h51"/>
+      <path stroke="#f69bb5" stroke-opacity=".62" d="M789 298v28l-53 53m57-61v22l-29 29m164-67v29l43 43h114m-187-65v31l33 33"/>
+      <path stroke="#70dfed" stroke-opacity=".72" d="M706 252h-76l-32 32m380-21h35l45-45h90m-173 98h86l29-29h64"/>
+    </g>
+    <g fill="#a293de"><circle cx="556" cy="295" r="3"/><circle cx="538" cy="333" r="3"/><circle cx="587" cy="362" r="3"/><circle cx="1125" cy="245" r="3"/><circle cx="1180" cy="261" r="3"/><circle cx="1155" cy="355" r="3"/></g>
+    <g fill="#70dfed"><circle cx="598" cy="284" r="3"/><circle cx="1148" cy="218" r="3"/><circle cx="1154" cy="287" r="3"/></g>
+    <g transform="translate(854 208) rotate(-12)">
+      <rect x="-121" y="-89" width="252" height="206" rx="22" fill="#0b0c1a" opacity=".75"/>
+      <g stroke="#ffc49d" stroke-width="2.5" opacity=".85" stroke-dasharray="3 9">
+        <path d="M-91-104h182M-91 104h182"/>
+        <path d="M-131-76v150M131-76v150"/>
+      </g>
+      <rect x="-124" y="-97" width="248" height="194" rx="18" fill="url(#chip)" stroke="#d0c4ff" stroke-opacity=".74" stroke-width="2"/>
+      <rect x="-103" y="-77" width="206" height="154" rx="10" fill="#1b1b38" stroke="#8982c2"/>
+      <rect x="-82" y="-59" width="164" height="118" rx="7" fill="url(#die)" stroke="#c18ff3"/>
+      <path d="M-57-30h22l30 49 31-49h33L9 42h-30z" fill="url(#word)"/>
+      <path d="M-64 45h35m59-79h31" fill="none" stroke="#88e2ee" stroke-width="2"/>
+      <g fill="#bcb3eb"><circle cx="-109" cy="-81" r="2"/><circle cx="109" cy="-81" r="2"/><circle cx="109" cy="81" r="2"/><circle cx="-109" cy="81" r="2"/></g>
+    </g>
+    <path d="M57 86h26l10 15 10-15h21l-26 31H86z" fill="url(#word)"/>
+    <text x="139" y="108" font-family="Verdana,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="3" fill="#d9d5fa">PASCAL / GTX 10</text>
+    <text x="56" y="209" font-family="Verdana,Arial,sans-serif" font-size="82" font-weight="700" letter-spacing="-6" fill="#f7f4ff">Pascal<tspan fill="url(#word)">Vice</tspan></text>
+    <path d="M61 235h430" stroke="#766ea3"/>
+    <text x="61" y="270" font-family="Verdana,Arial,sans-serif" font-size="22" fill="#e1d9ff">Graphics compatibility research</text>
+    <text x="61" y="333" font-family="Verdana,Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="2" fill="#94e0ef">THE CONTINUATION OF PASCALVODKA</text>
+  </g>
+  <rect x="1" y="1" width="1198" height="388" rx="30" fill="none" stroke="#46436f" stroke-width="2"/>
+</svg>

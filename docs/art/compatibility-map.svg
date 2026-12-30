@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="294" viewBox="0 0 1200 294" role="img" aria-labelledby="title desc">
+  <title id="title">PascalVice research map</title>
+  <desc id="desc">Geometry: remap mesh work. Lighting: test non-ray-traced lighting. Frame pacing: separate rendered from presented frames.</desc>
+  <defs>
+    <linearGradient id="card" x2="1" y2="1"><stop stop-color="#212442"/><stop offset="1" stop-color="#151a30"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="1198" height="292" rx="26" fill="#101528" stroke="#46436f" stroke-width="2"/>
+  <g font-family="Verdana,Arial,sans-serif">
+    <text x="32" y="44" font-size="15" font-weight="700" letter-spacing="3" fill="#c8baff">PASCALVICE / RESEARCH TRACKS</text>
+    <g transform="translate(30 62)">
+      <rect width="365" height="203" rx="18" fill="url(#card)" stroke="#514b76"/>
+      <g stroke="#c8baff" fill="none" stroke-width="2" stroke-linejoin="round">
+        <path d="M25 47 43 18l17 29zM25 47l28 14 18-28-11 14M43 18l28 15"/>
+      </g>
+      <text x="313" y="46" font-size="15" font-weight="700" fill="#c8baff">01</text>
+      <text x="25" y="101" font-size="26" font-weight="700" fill="#fff">Geometry</text>
+      <text x="25" y="136" font-size="17" fill="#dcd8ef">Remap mesh work for</text>
+      <text x="25" y="162" font-size="17" fill="#dcd8ef">older GPU pipelines.</text>
+      <path d="M25 183h54" stroke="#c8baff" stroke-width="3"/>
+    </g>
+    <g transform="translate(417 62)">
+      <rect width="365" height="203" rx="18" fill="url(#card)" stroke="#514b76"/>
+      <g stroke="#ffa7ad" fill="none" stroke-width="2" stroke-linecap="round">
+        <circle cx="47" cy="39" r="11"/>
+        <path d="M47 20v-5m0 48v-5m19-19h5m-48 0h5m32-13 4-4m-34 34 4-4m26 0 4 4m-34-34 4 4"/>
+      </g>
+      <text x="313" y="46" font-size="15" font-weight="700" fill="#ffa7ad">02</text>
+      <text x="25" y="101" font-size="26" font-weight="700" fill="#fff">Lighting</text>
+      <text x="25" y="136" font-size="17" fill="#dcd8ef">Compare lighting fallbacks</text>
+      <text x="25" y="162" font-size="17" fill="#dcd8ef">without hardware rays.</text>
+      <path d="M25 183h54" stroke="#ffa7ad" stroke-width="3"/>
+    </g>
+    <g transform="translate(804 62)">
+      <rect width="365" height="203" rx="18" fill="url(#card)" stroke="#514b76"/>
+      <g stroke="#8ee6ef" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 56h49M25 43h9l7-20 10 27 7-14h11"/>
+      </g>
+      <text x="313" y="46" font-size="15" font-weight="700" fill="#8ee6ef">03</text>
+      <text x="25" y="101" font-size="26" font-weight="700" fill="#fff">Frame pacing</text>
+      <text x="25" y="136" font-size="17" fill="#dcd8ef">Measure rendered and</text>
+      <text x="25" y="162" font-size="17" fill="#dcd8ef">presented frames separately.</text>
+      <path d="M25 183h54" stroke="#8ee6ef" stroke-width="3"/>
+    </g>
+  </g>
+</svg>
