@@ -1,6 +1,6 @@
 # Credits
 
-PascalVODKA is free software (GPL-3.0) and most of it is other people's work. This file names the projects it comes from; the authors of single changes are in [docs/history.md](docs/history.md) and in the code.
+PascalVice continues PascalVODKA. The workspace is GPL-3.0-or-later; third-party code and runtimes retain their own notices. This file credits the projects behind the source and the 0.9.22 package. Individual changes are attributed in the [engineering history](docs/history.md) and in the code. Some upstream repositories and pull requests are no longer publicly available; their links are retained below as historical identifiers, not download sources.
 
 ## This project
 
@@ -23,7 +23,7 @@ The optional car-detail distance wrapper also comes through RUM 70978ad, origina
 
 ## PascalVODKA 0.9, which BudgetVice started from
 
-- **PascalVODKA** — maintained by CheatoOfficial and contributors: [CheatoOfficial/pascalvodka](https://github.com/CheatoOfficial/pascalvodka).
+- **PascalVODKA** — maintained by CheatoOfficial and contributors: [legacy archive on Cheato Git](https://git.chea.to/cheato/PascalVODKA).
   - Ported the GTX 10 pack onto VODKA.
   - Ported MVFG (multi-frame generation on any card, by Omnicrash; see [below](#where-mvfg-comes-from)) and `LARP_FG_TURN_RESET` (camera-turn reset).
   - Added the Windows system D3D12 runtime selector (`LARP_AGILITY=0`), the `exposure` setting, optional full pipeline retention at startup, the MVFG HUD-less capture, `LARP_HITCH_MS` hitch logging, and `LARP_RESERVE_F5` for the Kerosene trainer.
@@ -85,4 +85,4 @@ VODKA's own credit list, from its README. The code, fixes or reference behavior 
 
 ## Game files
 
-No files of the game, saves or caches are in this repository; supply your own copy of the title. The replacement shaders in `shaders/replace` were written by hand after the title's own programs or made from them; the read-me there says how.
+Use your own authorized copy of the title. Do not submit game files, saves, or caches. The [replacement shader notes](https://github.com/CheatoOfficial/PascalVice/blob/main/shaders/replace/README.md) describe the provenance of the replacements in the source tree.

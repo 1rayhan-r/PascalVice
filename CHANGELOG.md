@@ -1,7 +1,8 @@
 # Changes
 
-PascalVODKA is back on its own version numbers, which stopped at 0.9.17. 1.0.0-pv20 is now 0.9.18 and 1.0.0-pv21 is
-0.9.19; the files and the download links are the same.
+PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases](https://github.com/CheatoOfficial/PascalVice/releases). The v0.9.22 archive and launcher still use the PascalVODKA name.
+
+In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
 ## 0.9.22 (30 December 2026)
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Player support and troubleshooting
+    url: https://github.com/CheatoOfficial/PascalVice/blob/main/docs/support.md
+    about: Check setup, known limits, and how to prepare a redacted report.
+  - name: Report a security vulnerability privately
+    url: https://github.com/CheatoOfficial/PascalVice/security/advisories/new
+    about: Do not file a public issue for a security vulnerability.

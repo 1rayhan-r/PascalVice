@@ -1,0 +1,41 @@
+# Development and source map
+
+Use the [canonical GitHub repository](https://github.com/CheatoOfficial/PascalVice) and its `main` branch for new work. See the [contributing guide](https://github.com/CheatoOfficial/PascalVice/blob/main/CONTRIBUTING.md) before submitting a patch.
+
+## Build environment
+
+- Windows x64, [rustup](https://rustup.rs), and Visual Studio C++ Build Tools with the Windows SDK. Use the version and target pinned in [rust-toolchain.toml](https://github.com/CheatoOfficial/PascalVice/blob/main/rust-toolchain.toml), not a global toolchain override.
+- The engine build needs the DirectX Shader Compiler (`dxc`) and Windows resource compiler (`rc`). If automatic lookup fails, set `DXC` or `RC` to the corresponding executable.
+- The [packaging script](https://github.com/CheatoOfficial/PascalVice/blob/main/scripts/build.ps1) fetches and verifies pinned runtime dependencies. Cargo builds with the committed lockfile. No game files are needed to compile or package the repo.
+
+## Build a local package
+
+From the repo root on Windows, run `Build.cmd` (it pauses before exiting), or invoke the packaging script directly:
+
+```powershell
+powershell -NoProfile -File .\scripts\build.ps1
+```
+
+It recreates `dist\BudgetVice\` and writes `dist\PascalVODKA-<version>.zip`. Don't keep saves or settings in this generated directory. When testing on real hardware with permission, copy the output to a separate test folder first. `-NoAvx2Engine` is for a fast developer build only and omits the secondary engine. A source build generates its replacement shaders locally; the 0.9.22 release used a separately staged shader set (see [credits](../CREDITS.md)). Don't assume a local ZIP is identical to the published `.7z`.
+
+## Source map
+
+| Area | Location |
+| --- | --- |
+| Windows launcher and settings choices | [apps/vice](https://github.com/CheatoOfficial/PascalVice/tree/main/apps/vice) · Cargo package `vice` |
+| Engine and title integration | [apps/larp](https://github.com/CheatoOfficial/PascalVice/tree/main/apps/larp) · Cargo package `larp` |
+| D3D12, mesh fallback, lighting, frame pacing | [crates/larp-gpu](https://github.com/CheatoOfficial/PascalVice/tree/main/crates/larp-gpu) |
+| Shader translation and replacement sources | [crates/larp-shader](https://github.com/CheatoOfficial/PascalVice/tree/main/crates/larp-shader) · [shaders/replace](https://github.com/CheatoOfficial/PascalVice/tree/main/shaders/replace) |
+| CPUs without AVX2 | [tools/ivb](https://github.com/CheatoOfficial/PascalVice/tree/main/tools/ivb) · [legacy CPU guide](legacy-avx1-cpu.md) |
+| Historical/test notes | [history](history.md) · [startup frame-heap race](startup-frame-heap-race.md) · [optional title fixes](title-fixes.md) |
+
+## Select checks that fit the change
+
+```powershell
+cargo fmt --all -- --check
+cargo check --locked -p vice
+cargo test --locked -p vice
+cargo test --locked -p larp-gpu --lib -- --test-threads=1
+```
+
+These are examples, not a claim that every command passes on every host or commit. Use tests for the crate you changed. Report any missing SDK/compiler, pre-existing failures, or runtime coverage you couldn't obtain. For shader changes, check compilation, cache invalidation, and selected replacement in a controlled run. For graphics and performance claims, use the [benchmark protocol](benchmarking.md).
