@@ -4,6 +4,14 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+**Changed**
+
+- The frame-rate target freezes the picture less often on its way down. A change of render scale can make the game stand
+  still for 1.1 to 1.4 s (8 of 11 such steps in our GTX 1080 Ti logs). While the game is more than 12 % over the target,
+  two render-scale steps are now taken as one. Not yet tested in the game.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
