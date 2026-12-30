@@ -36,9 +36,6 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
   about half a second. They are compiled while the game loads, or in the background when MVFG is turned on in F10; the
   game's own frames are shown until they are ready.
 
-- "Hang workaround" has a third choice, Light (`LARP_MESH_DRAIN = all:32`). In one spot on a GTX 1080 Ti a frame took
-  40.8 ms with the workaround off, 41.1 ms with Light and 44.2 ms with On. Whether Light prevents any crash is not known.
-
 - The frame-rate target freezes the picture less often on its way down. A change of render scale can make the game stand
   still for 1.1 to 1.4 s (8 of 11 such steps in our GTX 1080 Ti logs). While the game is more than 12 % over the target,
   two render-scale steps are now taken as one. Not yet tested in the game.
