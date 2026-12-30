@@ -74,6 +74,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_MESH_DRAIN",
     "LARP_QUEUE_COALESCE",
     "LARP_CACHE_GC",
+    // Which pipelines are made early, never how one is described.
+    "LARP_STARTER_PIPELINES",
     "LARP_CACHE_GC_GRACE_DAYS",
     // The view-age switch (`texevents`): whether a streamed texture's view
     // is made ahead and its slot held, or the young ones only counted. It

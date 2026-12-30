@@ -46,6 +46,9 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 - The log now says when Windows has moved some of the game's card memory into ordinary memory, which is slow.
   `LARP_LOG_MOVED_MEMORY=0` turns it off.
 
+- A new install now makes the pipelines our test runs drew while the game loads, instead of at their first use in play.
+  The first start takes longer for it. `LARP_STARTER_PIPELINES=0` turns it off.
+
 **Optional**
 
 - `alpha_air=1` in `engine/ambient-live.txt` (or `LARP_AMBIENT_ALPHA_AIR = 1`) limits the light that see-through things
