@@ -4,7 +4,7 @@ Release 0.9.18 moved to another engine base (BudgetVice). This page lists what 0
 
 Compared from source on 31 December 2026: the 0.9.17 release tree against `main` at `fb18933`. **"In the engine" means that the code reads the switch. It does not mean that the feature was tested again on this base.**
 
-An engine switch without a launcher row still works as a line in `PascalVODKA.ini` beside the launcher, for example `LARP_VSYNC = 1`.
+An engine switch without a launcher row still works as a line in `PascalVice.ini` (`PascalVODKA.ini` in 0.9.22) beside the launcher, for example `LARP_VSYNC = 1`.
 
 ## Lost with the move
 
