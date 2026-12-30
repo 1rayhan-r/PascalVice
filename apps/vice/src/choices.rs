@@ -214,10 +214,11 @@ pub static QUESTIONS: [Question; 13] = [
     Question {
         key: "hang_guard",
         label: "Hang workaround",
-        hint: "For GTX 10 cards that crash with 0x887A0006. It helped two players; it is not a proven fix. On costs about 16% of the frame rate. Leave it off if you have no crashes.",
+        hint: "For GTX 10 cards that crash with 0x887A0006. Neither is a proven fix. On helped two players and is slower. Light costs less and is newer: if it still crashes, use On. Leave it off if you have no crashes.",
         answers: &[
             answer("off", "Off", &[]),
             answer("on", "On (slower)", &[("LARP_MESH_DRAIN", "all:8")]),
+            answer("light", "Light (indexed drawing off)", &[("LARP_MESH_INDEXED", "0")]),
         ],
     },
 ];
@@ -494,6 +495,8 @@ mod tests {
         // A line of the player's own stands, also one that turns it off.
         assert!(!tested().with("LARP_MESH_DRAIN = all:32").unguarded());
         assert!(!tested().with("LARP_MESH_DRAIN = off").unguarded());
+        // After a stop with "Light", "On" is offered.
+        assert!(tested().with("hang_guard = light").unguarded());
     }
 
     #[test]
@@ -507,6 +510,16 @@ mod tests {
         let on = tested().with("hang_guard = on\r\n");
         assert_eq!(drain(&on).as_deref(), Some("all:8"));
         assert_eq!(drain(&tested().with(&on.text())).as_deref(), Some("all:8"));
+        // "Light" turns indexed mesh drawing off and sets no wait.
+        let light = tested().with("hang_guard = light\r\n");
+        assert_eq!(drain(&light), None);
+        let indexed = |c: &Choices| {
+            let mut all = c.switches().into_iter();
+            all.find(|(k, _)| *k == "LARP_MESH_INDEXED").map(|(_, v)| v)
+        };
+        assert_eq!(indexed(&tested()), None);
+        assert_eq!(indexed(&on), None);
+        assert_eq!(indexed(&tested().with(&light.text())).as_deref(), Some("0"));
     }
 
     #[test]
