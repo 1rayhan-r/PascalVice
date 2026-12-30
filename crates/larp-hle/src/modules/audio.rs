@@ -642,6 +642,46 @@ fn lock_for_command<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     guard
 }
 
+/// In every build: how often the title emptied a voice's ring while the voice
+/// still had input, which can be heard as a gap. Said at most every 30 s, and
+/// only when it happened, so that a player's log shows it.
+mod gaps {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    use std::time::{Duration, Instant};
+
+    use super::Context;
+
+    const EVERY: Duration = Duration::from_secs(30);
+    static READS: AtomicU64 = AtomicU64::new(0);
+    static EMPTY: AtomicU64 = AtomicU64::new(0);
+
+    /// Whether a read that moved the read block to `read` left nothing to
+    /// play although an input slot is valid. The end of a sound has none.
+    pub(super) fn left_empty(context: Context, blocks: u32, read: u32) -> bool {
+        // The ring's size, write block and slot mask from one word.
+        let word = context.get(0);
+        let size = (word >> 22) & 31;
+        blocks > 0 && size != 0 && (word >> 20) & 3 != 0 && context.field(1, 31, 1) != 0 && (word >> 27) % size == read
+    }
+
+    pub(super) fn record(context: Context, blocks: u32, read: u32) {
+        READS.fetch_add(u64::from(blocks > 0), Relaxed);
+        EMPTY.fetch_add(u64::from(left_empty(context, blocks, read)), Relaxed);
+    }
+
+    /// One decoder worker calls this at each pass.
+    pub(super) fn report(since: &mut Instant) {
+        if since.elapsed() < EVERY {
+            return;
+        }
+        *since = Instant::now();
+        let [reads, empty] = [&READS, &EMPTY].map(|n| n.swap(0, Relaxed));
+        if empty != 0 {
+            tracing::info!(empty, reads, "XMA: reads in the last 30 s that emptied a voice which still had input");
+        }
+    }
+}
+
 /// Counts for the diagnostics report's line.
 #[cfg(feature = "diagnostics")]
 mod count {
@@ -928,6 +968,7 @@ impl Xma {
         taken.blocks += blocks as usize;
         taken.takes += 1;
         taken.partial_takes += u32::from(blocks < size);
+        gaps::record(context, blocks, read);
         #[cfg(feature = "diagnostics")]
         count::record_read(context, blocks, read);
         drop(taken);
@@ -1302,8 +1343,12 @@ fn wake_decoder_slot(index: u32) {
                         larp_gpu::on_report(count::report);
                     }
                     let mut busy = Vec::new();
+                    let mut said = Instant::now();
                     loop {
                         let active = xma().pump_partition(&mut busy, worker, workers);
+                        if worker == 0 {
+                            gaps::report(&mut said);
+                        }
                         #[cfg(feature = "diagnostics")]
                         let rested = Instant::now();
                         // A 256-byte output block lasts 2.7 ms at 48 kHz mono.
@@ -1594,6 +1639,24 @@ pub(crate) fn module() -> HleModule {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gap_is_a_read_that_empties_a_ring_with_input_left() {
+        let mut words = [0; 16];
+        let context = Context(words.as_mut_ptr());
+        context.set_field(0, 22, 5, 2); // two blocks in the ring
+        context.set_field(0, 27, 5, 1); // the write block
+        context.set_field(1, 31, 1, 1); // room to write: equal blocks mean empty
+        assert!(!gaps::left_empty(context, 1, 1), "the sound's end has no valid input");
+        context.set_field(0, 20, 2, 1);
+        assert!(gaps::left_empty(context, 1, 1));
+        assert!(!gaps::left_empty(context, 1, 0), "a block is left");
+        assert!(!gaps::left_empty(context, 0, 1), "nothing was read");
+        context.set_field(1, 31, 1, 0);
+        assert!(!gaps::left_empty(context, 2, 1), "a refill made the ring full");
+        context.set_field(0, 22, 5, 0);
+        assert!(!gaps::left_empty(context, 1, 0), "no ring");
+    }
 
     #[test]
     fn active_slots_follow_enable_disable_and_single_worker_fallback() {
