@@ -43,6 +43,9 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
   still for 1.1 to 1.4 s (8 of 11 such steps in our GTX 1080 Ti logs). While the game is more than 12 % over the target,
   two render-scale steps are now taken as one. Not yet tested in the game.
 
+- The log now says when Windows has moved some of the game's card memory into ordinary memory, which is slow.
+  `LARP_LOG_MOVED_MEMORY=0` turns it off.
+
 **Optional**
 
 - `alpha_air=1` in `engine/ambient-live.txt` (or `LARP_AMBIENT_ALPHA_AIR = 1`) limits the light that see-through things
