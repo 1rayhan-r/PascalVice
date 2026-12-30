@@ -1,0 +1,153 @@
+# Changes
+
+PascalVODKA is back on its own version numbers, which stopped at 0.9.17. 1.0.0-pv20 is now 0.9.18 and 1.0.0-pv21 is
+0.9.19; the files and the download links are the same.
+
+## 0.9.22 (30 December 2026)
+
+**Fixed**
+
+- The launcher's help text for "Frame-rate target" was cut off.
+
+**Optional**
+
+- Launcher row "Hang workaround" (off by default), for the 0x887A0006 crash on GTX 10 cards. It sets
+  `LARP_MESH_DRAIN = all:8`, which one player reports helped. It costs about 16 % fps on a GTX 1080 Ti and is not a
+  proven fix. A `LARP_MESH_DRAIN` line of your own in `PascalVODKA.ini` still wins.
+- `LARP_CAR_DETAIL = 0.5` reduces how far cars keep their finest parts. This can reduce draw calls at the cost of
+  distant car detail. The accepted positive scale is clamped to 0.1–1.5. Unset, `0`, `off`, or `1` leaves the game
+  unchanged. No speed gain is claimed yet.
+- Three fixes to the game's own code, off by default. Two of our ten short test runs with them on ended in the GTX 10
+  GPU hang (0x887A0006). That is too few to say whether they have a part in it. To try them, add to `PascalVODKA.ini`:
+  - `LARP_STEADY_AREAS = 1`: cars far away no longer load and unload their finest detail every 0.4 s while a script
+    looks at their place now and then.
+  - `LARP_SPARE_JOBS = 1`: spare jobs when the game's own pool is used up, so that its workers do not all wait.
+  - `LARP_OBJECT_ROOM = 1`: more room in the nearby-object and named-object pools.
+
+Nothing here is a confirmed fix for the GTX 10 GPU hang or the indoor fog and specks.
+
+## 0.9.21 (30 December 2026)
+
+**Changed**
+
+- The frame-rate target is Off by default. At 60 it lowered the upscaling mode by itself, a step at a time down to
+  performance, whatever the player had picked. An install that already has "60 fps" saved keeps it: set it to Off once.
+- The game window is titled "PascalVODKA by chea.to / Ausbloke", with the frame counters after it, and it and `vodka.exe`
+  have the launcher's icon.
+- The performance overlay, the F10 menu and the messages say PascalVODKA where they said BudgetVice. The credits stay.
+- The launcher's "Full screen" answer says that it is borderless.
+- On a CPU without AVX2 the launcher now translates the game's files by itself. Nothing has to be installed or started by
+  hand any more; it picked the engine for these CPUs by itself already.
+
+**Fixed**
+
+- A runaway particle dispatch in explosions is held to a limit, so that it cannot hang the card. From deVIant-2 v0.4.5,
+  with three smaller safety changes of theirs. This is not a fix for the usual hang (0x887A0006), which is still open.
+- When the card hangs, the launcher no longer blames its memory or an overclock. Neither is the usual cause.
+- The report written when the card hangs names the stopped draw in one more case where it was left blank.
+
+## 0.9.20 (30 December 2026)
+
+**Changed**
+
+- The frame-rate target lowers render scale first, a step at a time to ultra performance, and only then the nine detail
+  settings. On a GTX 1080 Ti at 3440x1440 the softest scale alone saved 5.8 ms of a 45.9 ms frame and all nine detail
+  settings together 1.8 ms, so the old order gave up detail for next to nothing. The picture gets softer sooner.
+
+**Fixed**
+
+- CPUs without AVX2 (Intel before Haswell, such as an i7-3770) hung at "Starting the game". The game's own code needs
+  AVX2 too, and the translator PascalVODKA 0.9.8 to 0.9.17 had for it (`tools\ivb`) was lost when the engine moved to
+  BudgetVice's. It is back: double-click `tools\ivb\make-ivb-images.cmd` once per game build (it needs Python 3.12). The
+  launcher says so before it prepares any shaders, and the engine stops with the reason instead of hanging.
+  The translator is based on the prototype `qwowoodkdjdjrrbfj` shared in skuza-oss/vodka#815.
+- Five shader replacements were refused at every start, with a wrong hint to unpack the download again: the package held
+  another fork's copies of them. It now holds this engine's own.
+- The report written when the card hangs (0x887A0006, not fixed yet) named the mesh draw before the one that stopped.
+  `LARP_MESH_DRAIN` now covers the mesh draws those reports stop at; it is off, for testing, and costs about 10 % fps.
+- The log no longer counts the switched-off `air` pass as a failure.
+
+## 0.9.19 (30 December 2026, released as 1.0.0-pv21)
+
+**Fixed**
+
+- CPUs without AVX2 (Intel before Haswell, such as an i7-3770 or a Xeon E5-2689): `engine\d3d12.dll`, which both engines
+  load, was built for AVX2 and stopped there with 0xC000001D in every version up to pv20. It is now built without that
+  setting, and no slower on a GTX 1080 Ti. Not yet confirmed on such a CPU.
+
+## 0.9.18 (29 December 2026, released as 1.0.0-pv20)
+
+Released as PascalVODKA; pv1 to pv19 were called BudgetVice-pv. The notes of each pv release are in its `PV-NOTES.md`.
+
+**New**
+
+- `PascalVODKA.exe` has a Frame generator row: Auto (MVFG), XeSS (Intel) or FSR (AMD), and the package holds the files both need.
+- An Upscaler row: Auto, FSR or XeSS.
+- An Add-ons row: the Ultimate Edition and Vintage Vice City, on unless you pick Standard.
+- The frame-rate target starts at 60 shown.
+
+**Fixed**
+
+- With XeSS as the frame generator, the frame-rate target counts the pictures XeSS really shows.
+
+## 1.0.0-pv1 to pv19
+
+**Fixed**
+
+- The game no longer closes about five seconds after a start (0x80000003 at title+0x31F50): a call that would take
+  memory from a frame heap the game has not laid out yet now returns having done nothing. With the race forced, 10 of
+  10 starts stopped without the fix and 0 of 10 with it. From PascalVODKA PR #5; see docs/startup-frame-heap-race.md.
+- The sun is no longer missing in about one launch in three: the lighting split (`LARP_LIGHTING_SPLIT`) is now off
+  unless set to `1` (34 of 87 launches without the sun with it on, 0 of 86 with it off; no measured fps cost).
+- No dark red shade on sunny orange ground: the indirect-light stand-in now adds the missing brightness as a whole
+  colour instead of taking the larger value per channel (clearly reddened shade 17-25 % of the yard before, 5 % after;
+  no frame cost). `LARP_AMBIENT_WHOLE=0`, or `whole=0` in `ambient-live.txt` while playing, brings the old way back.
+  From PascalVODKA 284c2bd7.
+- Runs on CPUs without AVX2: the engine is built for x86-64-v3 (AVX2, FMA), so such a CPU stopped at once. The package
+  now also holds `engine\vodka-v2.exe`, built for x86-64-v2, and `vice.exe` starts it on a CPU without AVX2 or FMA
+  (about 39 MB more in the download; `build.ps1 -NoAvx2Engine` leaves it out).
+
+## 1.0.0 (24 December 2026)
+
+The first version under this name. It is built on PascalVODKA. Where a number is not compared with PascalVODKA by name, it
+is from this program without and with the change.
+
+**New**
+
+- `vice.exe`: asks for the game folder, resolution, quality, frame generation, textures, shadows, traffic and full
+  screen, prepares the shaders and starts the game. It replaces the installer, the old launcher and the start scripts.
+- A newer base: VODKA 0.9.1 and what PascalVODKA added up to 0.9.16.
+
+**Faster and smoother**
+
+- A test build of 23 December made 18.1 fps on average where PascalVODKA 0.9.13 made 14.3, and 6 frames of 0.1 s or longer
+  instead of 26 (eight views, one run each; the video memory below is from the same runs). It did not have the fixes for
+  stutter and loading below yet.
+- The game's 3D models are drawn with less work: a whole frame takes 58.9 instead of 65.8 ms on the same route. The patch
+  behind it, meshemu by JamieTheAnything and cicicitroen, was reworked for this: [what is new in
+  it](https://github.com/Fahad0141/budgetvice/blob/main/third-party/meshemu/CHANGELOG.md).
+- Two sets of fixes for long frames while driving: the worst 1 % rose from 8.0 to 9.4 fps with the first (together with
+  three changes of VODKA 0.9.1), and from 10.0 to 11.9 fps with the second.
+- Buildings and textures load sooner at 150 km/h: buildings typically have their full detail after 0.9 s instead of 2.0. This
+  costs 1.6 fps there, a little less than half of it because more is drawn.
+- Generated pictures reach the screen even when the card is full: 99 % of them in fast drives instead of 50 %.
+- The game keeps its normal speed down to 10 fps; without this it goes into slow motion below 15.
+
+**Better picture**
+
+- Trees: 36 % less flicker while standing in the forest, with frame generation on.
+- Generated pictures flicker less and keep narrow lights at night (in recorded frames).
+- The city's own lights at night, and cleaner light indoors.
+- Pieces of the ground that were missing are drawn, and far fewer floors, walls and roads are missing while shaders are
+  still being prepared.
+
+**Less memory**
+
+- 4,502 MB of video memory where PascalVODKA 0.9.13 takes 5,589, and in 12 checks never over what Windows allows it
+  (PascalVODKA: in 9 of 11). The pool for the game's render targets takes 889 MB instead of 1,346.
+
+**Taken out**
+
+- What only the base projects needed: their launcher, installer, Linux files, benchmark tools and upkeep documents.
+
+[docs/history.md](docs/history.md) has every change in detail, with who wrote it and how to switch it off.

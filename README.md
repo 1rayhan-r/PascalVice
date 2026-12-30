@@ -1,14 +1,22 @@
 <p align="center">
-  <img src="docs/art/pascalvice-hero.svg" alt="PascalVice — a violet graphics chip against a coastal sunset" width="1200">
+  <img src="docs/art/pascalvice-hero.svg" alt="PascalVice - a violet graphics chip against a coastal sunset" width="1200">
 </p>
 
 # PascalVice
 
-**Graphics compatibility research for NVIDIA Pascal and the GTX 10 series.** PascalVice is the standalone continuation of PascalVODKA. This repository is the new home for project notes, reproducible graphics tests, and public issue tracking.
+**Graphics compatibility research and a working compatibility layer for NVIDIA Pascal and the GTX 10 series.** PascalVice is the standalone continuation of PascalVODKA. This repository holds the source code, project notes, reproducible graphics tests, and public issue tracking.
 
-[What we're testing](#what-were-testing) · [Report an issue](https://github.com/CheatoOfficial/PascalVice/issues) · [Cheato](https://chea.to/)
+[Download the build](https://github.com/CheatoOfficial/PascalVice/releases/latest) · [Report an issue](https://github.com/CheatoOfficial/PascalVice/issues) · [Cheato](https://chea.to/)
 
-> **Project launch:** This repository contains documentation and original artwork. There is no PascalVice executable or installer here yet. PascalVODKA's version numbers describe the old project, not a PascalVice release.
+> **Latest release:** [PascalVice 0.9.22](https://github.com/CheatoOfficial/PascalVice/releases/tag/v0.9.22) — the current tested build, carried over from PascalVODKA 0.9.22. The package keeps the `PascalVODKA.exe` launcher name for this release. Source for this release is in this repository at the `v0.9.22` tag.
+
+## Download and play
+
+1. Download `PascalVODKA-0.9.22.7z` from [Releases](https://github.com/CheatoOfficial/PascalVice/releases/latest) and unpack it.
+2. Start **`PascalVODKA.exe`**. It looks for your copy of the game on your drives; **Browse** picks the folder by hand (the one with `game_scarlett_master.exe` in it).
+3. Press **Play**. The first time, it prepares the game's shaders, which takes about 15 to 25 minutes.
+
+You need Windows 10 or 11, a GTX 10 card with 4 GB or more and a current driver, 16 GB of RAM and 20 GB of free disk space. On a CPU without AVX2 the launcher selects a second engine and translates the game's files itself; a CPU without AVX at all cannot run the game. See [docs/pascalvodka-0.9.22-README.md](docs/pascalvodka-0.9.22-README.md) for the full usage notes and [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## What we're testing
 
@@ -24,9 +32,20 @@
 
 ## Hardware and stability
 
-- **GTX 1080 Ti:** the primary test card from the PascalVODKA work. Results from it are not a support claim for the entire GTX 10 series.
-- **Stability:** PascalVODKA had intermittent D3D12 device hangs on GTX 10 hardware. Short clean runs do not prove a fix.
-- **Other hardware:** not validated for PascalVice. No AMD, Intel, or broader legacy GPU support is claimed.
+- **GTX 1080 Ti:** the primary test card. Results from it are not a support claim for the entire GTX 10 series.
+- **Stability:** GTX 10 cards can still hit the known D3D12 device hang (`0x887A0006`). The launcher has an optional **Hang workaround** row (off by default, about 16% fps cost) that one GTX 1080 Ti owner reported helped for about two hours; it is not a proven fix. Short clean runs do not prove a fix.
+- **Other hardware:** the RX 580 and other cards without enhanced barriers are not supported yet. No broader AMD, Intel, or legacy GPU support is claimed.
+
+## Build from source
+
+The source is in this repository (Rust workspace, `Build.cmd`). Install [Rust](https://rustup.rs) and Visual Studio's C++ build tools with the Windows SDK, then run `Build.cmd`. The result is `dist\BudgetVice`; move it out of the source folder before you play. More build and usage notes are in [docs/pascalvodka-0.9.22-README.md](docs/pascalvodka-0.9.22-README.md).
+
+Key files:
+- [apps/](apps/) — launcher (`vice`) and engine (`larp`)
+- [crates/](crates/) — shader translator, GPU layer, audio, ultrawide and other crates
+- [shaders/replace/](shaders/replace/) — replacement shaders and credits
+- [docs/](docs/) — history, legacy CPU guide, frame-heap-race note, title fixes
+- [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE) (GPL-3.0)
 
 ## Help with testing
 
@@ -36,4 +55,4 @@ Please use public test workloads or material you are authorized to use and share
 
 ## Where this came from
 
-PascalVice follows **PascalVODKA**. The earlier work drew on **LarpCity / larp**, **skuza's VODKA**, **cicicitroen's pascal-gtx10**, and contributions from the wider compatibility community. The project name and artwork here are original; neither the name change nor this repository republishes the old source tree or binaries.
+PascalVice follows **PascalVODKA**, which was built on **[BudgetVice](https://github.com/Fahad0141/budgetvice)** by Fahad0141 (the base engine) with ports from **[deVIant-2](https://github.com/DanShag/deVIant-2)** by DanShag and **[Tequila](https://github.com/recompdev/tequila)** by recompdev, on top of **[VODKA](https://github.com/skuza-oss/vodka)** by skuza and **[larp](https://github.com/larpcity/larp)**. Earlier work also drew on **cicicitroen's pascal-gtx10**, **LarpCity/larp**, and contributions from the wider compatibility community; full credits are in [CREDITS.md](CREDITS.md). The PascalVice name and artwork are original. GPL-3.0.
