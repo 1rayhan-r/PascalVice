@@ -43,6 +43,12 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
   still for 1.1 to 1.4 s (8 of 11 such steps in our GTX 1080 Ti logs). While the game is more than 12 % over the target,
   two render-scale steps are now taken as one. Not yet tested in the game.
 
+**Optional**
+
+- `alpha_air=1` in `engine/ambient-live.txt` (or `LARP_AMBIENT_ALPHA_AIR = 1`) limits the light that see-through things
+  such as floating dust take. It removed the bright specks by day in motel room 06 on a GTX 1080 Ti. Other places are
+  not checked yet, so it is off by default. From deVIant-2 0.4.6 by DanShag.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
