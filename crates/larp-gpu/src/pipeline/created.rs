@@ -819,6 +819,28 @@ pub(crate) fn drawn() -> HashSet<String> {
     read_keys(&dir.join(DRAWN_FILE))
 }
 
+/// Keys drawn in our own test runs. A new install has no history, so every
+/// graphics pipeline would otherwise be made at its first draw, in play.
+/// Keys the title does not create are never looked at. Hashes only.
+const STARTER: &str = include_str!("starter-pipelines.txt");
+
+/// [`drawn`], with the shipped starter list. `LARP_STARTER_PIPELINES=0`
+/// leaves only this install's own history.
+pub(crate) fn drawn_or_starter() -> HashSet<String> {
+    let on = !std::env::var("LARP_STARTER_PIPELINES")
+        .is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false" | "no"));
+    with_starter(drawn(), on)
+}
+
+fn with_starter(mut own: HashSet<String>, on: bool) -> HashSet<String> {
+    if on {
+        let had = own.len();
+        own.extend(read_key_lines(STARTER.as_bytes()));
+        tracing::info!(own = had, all = own.len(), "pipelines: starter list added to the drawn history");
+    }
+    own
+}
+
 type Shaders = Vec<(&'static str, String)>;
 
 /// One creation read back from the file.
@@ -1063,6 +1085,16 @@ mod stream_tests {
         out.extend_from_slice(&(data.len() as u32).to_le_bytes());
         out.extend_from_slice(data);
         out
+    }
+
+    #[test]
+    fn starter_list_is_whole_and_only_adds_to_the_own_history() {
+        let lines = STARTER.lines().count();
+        let own = HashSet::from(["f".repeat(32)]);
+        assert_eq!(with_starter(HashSet::new(), true).len(), lines, "a damaged or doubled key");
+        assert!(lines > 1000);
+        assert!(with_starter(own.clone(), true).is_superset(&own));
+        assert_eq!(with_starter(own.clone(), false), own);
     }
 
     #[test]
