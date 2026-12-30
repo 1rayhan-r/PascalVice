@@ -7,7 +7,7 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 ## Unreleased
 
 - When the graphics card stops responding (0x887A0006), the launcher now offers to turn on "Hang workaround" for the
-  next start. It does not ask if the workaround is on, or if `PascalVODKA.ini` has a `LARP_MESH_DRAIN` line of your own.
+  next start. It does not ask if the workaround is on, or if your settings file has a `LARP_MESH_DRAIN` line of your own.
 
 ## 0.9.22 (30 December 2026)
 
