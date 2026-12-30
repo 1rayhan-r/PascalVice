@@ -20,11 +20,12 @@
 //! flight is not known while lists are recorded side by side. Nothing but
 //! these dispatches is counted: other draws may be in flight between.
 //!
-//! With the switch set, a test may change `n` while the title runs: a line
-//! `drain=<n>|off|default` in the file of `LARP_LIVE_SWITCHES`
-//! (`crate::live`), so that what each costs is measured in one session.
+//! With the switch set, a test may change `n` while the title runs, and whose
+//! dispatches are meant: a line `drain=<n>|off|default[@<programs>]` in the
+//! file of `LARP_LIVE_SWITCHES` (`crate::live`), so that what each costs is
+//! measured in one session. Without `@` they are the switch's own programs.
 
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 
 use windows::Win32::Graphics::Direct3D12::*;
@@ -71,8 +72,7 @@ impl Drain {
             .split(',')
             .map(|w| w.trim().to_ascii_lowercase())
             .filter(|w| !w.is_empty());
-        let (programs, mut other): (Vec<_>, Vec<_>) = words
-            .partition(|w| w == "all" || w.len() == 16 && w.bytes().all(|b| b.is_ascii_hexdigit()));
+        let (programs, mut other): (Vec<_>, Vec<_>) = words.partition(|w| is_program(w));
         let every = count.map_or(EVERY, |n| {
             n.parse().ok().filter(|&n| n != 0).unwrap_or_else(|| {
                 other.push(format!(":{n}"));
@@ -84,10 +84,15 @@ impl Drain {
             other,
         )
     }
+}
 
-    fn has(&self, program: &str) -> bool {
-        self.programs.iter().any(|p| p == "all" || p == program)
-    }
+/// Whether a word names a program: its 16 digits, or `all`.
+fn is_program(word: &str) -> bool {
+    word == "all" || word.len() == 16 && word.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn has(programs: &[String], program: &str) -> bool {
+    programs.iter().any(|p| p == "all" || p == program)
 }
 
 static DRAIN: LazyLock<Option<Drain>> = LazyLock::new(|| {
@@ -121,33 +126,84 @@ static ASKED: AtomicU32 = AtomicU32::new(OWN);
 const OWN: u32 = 0;
 const OFF: u32 = u32::MAX;
 
-/// What the last `drain=` line of a test's file asks for, if it says so.
-fn line(text: &str) -> Option<u32> {
+/// The programs a test's file has named so far, each list once and there for
+/// good, so that a dispatch reads them without a lock.
+static NAMED: [OnceLock<Vec<String>>; 8] = [const { OnceLock::new() }; 8];
+/// Which of [`NAMED`] goes now, counted from 1; 0 for the switch's own.
+static WHICH: AtomicU32 = AtomicU32::new(0);
+
+/// What the last `drain=` line of a test's file asks for, if it says so: the
+/// count, and the programs if it names any. A line with a word that is
+/// neither is left out whole.
+fn line(text: &str) -> Option<(u32, Option<Vec<String>>)> {
     text.lines().rev().find_map(|line| {
         let (name, value) = line.split_once('=')?;
         if !name.trim().eq_ignore_ascii_case("drain") {
             return None;
         }
-        match value.trim().to_ascii_lowercase().as_str() {
-            "default" => Some(OWN),
-            "off" | "0" => Some(OFF),
-            n => n.parse().ok().filter(|&n| n != OWN && n != OFF),
-        }
+        let value = value.to_ascii_lowercase();
+        let (count, programs) = value.split_once('@').map_or((&*value, None), |(n, p)| (n, Some(p)));
+        let count = match count.trim() {
+            "default" => OWN,
+            "off" | "0" => OFF,
+            n => n.parse().ok().filter(|&n| n != OWN && n != OFF)?,
+        };
+        let programs = match programs {
+            None => None,
+            Some(p) => {
+                let words: Vec<String> = p.split(',').map(|w| w.trim().to_owned()).collect();
+                if !words.iter().all(|w| is_program(w)) {
+                    return None;
+                }
+                Some(words)
+            }
+        };
+        Some((count, programs))
     })
 }
 
-/// A test's file was read: the count it asks for goes from the next dispatch
-/// on. Nothing without the switch, which says whose dispatches are meant.
+/// Where `programs` is in `named`, counted from 1: put there if it is new,
+/// `None` with no room left.
+fn place(named: &[OnceLock<Vec<String>>], programs: &[String]) -> Option<u32> {
+    let i = named.iter().position(|n| n.get_or_init(|| programs.to_vec()) == programs)?;
+    u32::try_from(i + 1).ok()
+}
+
+/// A test's file was read: what it asks for goes from the next dispatch on.
+/// Nothing without the switch.
 pub(crate) fn asked(text: &str) {
-    let (Some(drain), Some(n)) = (DRAIN.as_ref(), line(text)) else { return };
-    if ASKED.swap(n, Relaxed) != n {
+    let (Some(drain), Some((n, programs))) = (DRAIN.as_ref(), line(text)) else { return };
+    let which = match &programs {
+        None => 0,
+        Some(p) => {
+            let Some(which) = place(&NAMED, p) else {
+                tracing::warn!("mesh drain (LARP_MESH_DRAIN): too many lists of programs in one session; line left out");
+                return;
+            };
+            which
+        }
+    };
+    let whose = WHICH.swap(which, Relaxed) != which;
+    if ASKED.swap(n, Relaxed) != n || whose {
         let now = match n {
             OWN => drain.every.to_string(),
             OFF => "off".to_owned(),
             n => n.to_string(),
         };
-        tracing::info!(most_in_flight = now, "mesh drain (LARP_MESH_DRAIN): changed by the live switches");
+        tracing::info!(
+            most_in_flight = now,
+            programs = ?programs.as_ref().unwrap_or(&drain.programs),
+            "mesh drain (LARP_MESH_DRAIN): changed by the live switches"
+        );
     }
+}
+
+/// The programs that are meant now.
+fn programs(own: &Drain) -> &[String] {
+    (WHICH.load(Relaxed) as usize)
+        .checked_sub(1)
+        .and_then(|i| NAMED.get(i)?.get())
+        .unwrap_or(&own.programs)
 }
 
 /// The count that goes now, for a switch that says `own`; `None` for no
@@ -228,7 +284,8 @@ fn drain_before<'a>(
         *last = (0, 0);
         return None;
     };
-    let program = hashes.find(|h| asked.has(h))?;
+    let programs = programs(asked);
+    let program = hashes.find(|h| has(programs, h))?;
     let dispatches = DISPATCHES.fetch_add(1, Relaxed) + 1;
     let (due, kept) = step(*last, list.id(), every, records);
     *last = kept;
@@ -303,7 +360,7 @@ mod tests {
         let (some, _) = Drain::read("38ad582f523fd7cf");
         assert!(
             some.as_ref()
-                .is_some_and(|d| d.has("38ad582f523fd7cf") && !d.has("0123456789abcdef"))
+                .is_some_and(|d| has(&d.programs, "38ad582f523fd7cf") && !has(&d.programs, "0123456789abcdef"))
         );
     }
 
@@ -357,16 +414,32 @@ mod tests {
     fn a_line_of_a_tests_file_changes_the_count() {
         assert_eq!(line(""), None);
         assert_eq!(line("all=1\nwaits=0"), None);
-        assert_eq!(line("drain=32\r\nall=1"), Some(32));
-        assert_eq!(line("drain=32\n Drain = off "), Some(OFF));
-        assert_eq!(line("drain=0"), Some(OFF));
-        assert_eq!(line("drain=8\ndrain=default"), Some(OWN));
+        assert_eq!(line("drain=32\r\nall=1"), Some((32, None)));
+        assert_eq!(line("drain=32\n Drain = off "), Some((OFF, None)));
+        assert_eq!(line("drain=0"), Some((OFF, None)));
+        assert_eq!(line("drain=8\ndrain=default"), Some((OWN, None)));
         // What is no count leaves the line before it.
-        assert_eq!(line("drain=64\ndrain=some\ndrain=-1"), Some(64));
+        assert_eq!(line("drain=64\ndrain=some\ndrain=-1"), Some((64, None)));
         assert_eq!(line(&format!("drain={}", u32::MAX)), None);
         assert_eq!(every(8, OWN), Some(8));
         assert_eq!(every(8, 32), Some(32));
         assert_eq!(every(8, OFF), None);
+    }
+
+    #[test]
+    fn a_line_of_a_tests_file_names_the_programs() {
+        let two = || vec!["0a2ea81ca59d6510".to_owned(), "29f7805ffefc2e63".to_owned()];
+        assert_eq!(line("drain=8 @ 0A2EA81CA59D6510, 29f7805ffefc2e63\r\n"), Some((8, Some(two()))));
+        assert_eq!(line("drain=default@all"), Some((OWN, Some(vec!["all".to_owned()]))));
+        // One word that names no program leaves the whole line out.
+        assert_eq!(line("drain=4\ndrain=8@0a2ea81ca59d6510,some"), Some((4, None)));
+        assert_eq!(line("drain=8@"), None);
+        // Each list has one place, until there is no more room.
+        let named = [const { OnceLock::new() }; 2];
+        assert_eq!(place(&named, &two()), Some(1));
+        assert_eq!(place(&named, &["all".to_owned()]), Some(2));
+        assert_eq!(place(&named, &two()), Some(1));
+        assert_eq!(place(&named, &two()[..1]), None);
     }
 
     #[test]
