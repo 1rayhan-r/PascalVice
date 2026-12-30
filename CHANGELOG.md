@@ -4,6 +4,13 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+**Fixed**
+
+- One broken value (NaN or infinity) in the bounced light or reflections no longer stays in the picture's history and
+  is carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
