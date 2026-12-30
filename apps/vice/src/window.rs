@@ -54,7 +54,7 @@ const BY: &str = "by chea.to / Ausbloke";
 const PAGE: &str = "https://chea.to";
 /// Asked after the card stopped, where the hang workaround is not on.
 const GUARD: &str = "Turn on \"Hang workaround\" for the next start?\n\nIt has kept this crash away for two players so far, \
-but it is not a proven fix. It costs about 16% of the frame rate. You can turn it off again in this window.";
+but it is not a proven fix. It costs about 8 to 16% of the frame rate. You can turn it off again in this window.";
 const NEWS: u32 = WM_APP + 1;
 const END: u32 = WM_APP + 2;
 /// The search for the game's folder has ended.

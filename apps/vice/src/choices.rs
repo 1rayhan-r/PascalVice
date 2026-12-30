@@ -214,10 +214,12 @@ pub static QUESTIONS: [Question; 13] = [
     Question {
         key: "hang_guard",
         label: "Hang workaround",
-        hint: "For GTX 10 cards that crash with 0x887A0006. It helped two players; it is not a proven fix. On costs about 16% of the frame rate. Leave it off if you have no crashes.",
+        hint: "For GTX 10 cards that crash with 0x887A0006. It helped two players; it is not a proven fix. On costs about 8 to 16% of the frame rate. Light costs almost nothing, but nobody knows yet whether it helps. Leave it off if you have no crashes.",
         answers: &[
             answer("off", "Off", &[]),
             answer("on", "On (slower)", &[("LARP_MESH_DRAIN", "all:8")]),
+            // Last: GUARDED stays where it is.
+            answer("light", "Light (untested)", &[("LARP_MESH_DRAIN", "all:32")]),
         ],
     },
 ];
@@ -507,6 +509,10 @@ mod tests {
         let on = tested().with("hang_guard = on\r\n");
         assert_eq!(drain(&on).as_deref(), Some("all:8"));
         assert_eq!(drain(&tested().with(&on.text())).as_deref(), Some("all:8"));
+        let light = tested().with("hang_guard = light\r\n");
+        assert_eq!(drain(&light).as_deref(), Some("all:32"));
+        assert_eq!(drain(&tested().with(&light.text())).as_deref(), Some("all:32"));
+        assert!(!light.unguarded());
     }
 
     #[test]
