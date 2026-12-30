@@ -15,11 +15,11 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "FileDescription", "PascalVODKA launcher by chea.to/ausbloke"
-      VALUE "ProductName", "PascalVODKA"
+      VALUE "FileDescription", "PascalVice launcher by chea.to/ausbloke"
+      VALUE "ProductName", "PascalVice"
       VALUE "ProductVersion", TEXT(VERSION)
       VALUE "FileVersion", TEXT(VERSION)
-      VALUE "OriginalFilename", "vice.exe"
+      VALUE "OriginalFilename", "PascalVice.exe"
       VALUE "LegalCopyright", "GPL-3.0"
     END
   END

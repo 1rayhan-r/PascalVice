@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Builds BudgetVice into dist\BudgetVice, ready to play, and packs it as a zip.
+Builds PascalVice into dist\PascalVice, ready to play, and packs it as a zip.
 .DESCRIPTION
 Needs Rust (rustup fetches the right version by itself) and Visual Studio's C++ build tools with
 the Windows SDK. AMD's and SDL's files are downloaded from their makers once, into runtimes\.
@@ -23,7 +23,7 @@ $root = Split-Path $PSScriptRoot
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$root\target" }
 $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
 $version = [regex]::Match((Get-Content "$root\apps\vice\Cargo.toml" -Raw), '(?m)^version = "(.+)"').Groups[1].Value
-$package = "$root\dist\BudgetVice"
+$package = "$root\dist\PascalVice"
 $engine = "$package\engine"
 
 # --- Files of others: name in the package, SHA-256, where they come from -------------------------
@@ -126,7 +126,7 @@ try {
 
     # Made again, so that no shader is packed whose source is gone.
     if (Test-Path "$root\target\shader-replace") { Remove-Item "$root\target\shader-replace" -Recurse -Force }
-    $env:VODKA_BUILD_ID = "pascalvodka-$version"
+    $env:VODKA_BUILD_ID = "pascalvice-$version"
     $flags = @('-Ctarget-cpu=x86-64-v3')
     if ($ProfileData) { $flags += "-Cprofile-use=$(Resolve-Path $ProfileData)" }
     Invoke-Cargo larp $flags
@@ -144,7 +144,7 @@ try {
 
     if (Test-Path $package) { Remove-Item $package -Recurse -Force }
     $mesh = "$root\third-party\meshemu"
-    Copy-To $package "$target\release\PascalVODKA.exe", "$root\README.md", "$root\CHANGELOG.md", "$root\CREDITS.md", "$root\LICENSE", "$root\docs"
+    Copy-To $package "$target\release\PascalVice.exe", "$root\README.md", "$root\CHANGELOG.md", "$root\CREDITS.md", "$root\LICENSE", "$root\docs"
     # Translates the game's own code for CPUs without AVX2; the launcher runs it there, in its own Python.
     Copy-To "$package\tools\ivb" (Get-ChildItem "$root\tools\ivb" -File | ForEach-Object FullName)
     $own = "$package\tools\ivb\python"
@@ -181,11 +181,13 @@ try {
         }.GetEnumerator()) { Copy-Item "$root\$($text.Value)" "$licences\$($text.Key)" }
     Write-CrateLicences "$licences\rust-libraries.txt"
 
-    $zip = "$root\dist\PascalVODKA-$version.zip"
+    $zip = "$root\dist\PascalVice-$version.zip"
     if (Test-Path $zip) { Remove-Item $zip }
-    & "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C "$root\dist" BudgetVice
+    & "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C "$root\dist" PascalVice
     if ($LASTEXITCODE) { throw 'The zip could not be written.' }
-    Write-Host "`n$zip  $([math]::Round((Get-Item $zip).Length / 1MB)) MB`nSHA-256 $((Get-FileHash $zip -Algorithm SHA256).Hash)"
+    $sha256 = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText("$zip.sha256", "$sha256  $(Split-Path $zip -Leaf)`n")
+    Write-Host "`n$zip  $([math]::Round((Get-Item $zip).Length / 1MB)) MB`nSHA-256 $sha256"
 } finally {
     Pop-Location
 }

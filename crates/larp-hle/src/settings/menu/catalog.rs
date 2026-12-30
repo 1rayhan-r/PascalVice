@@ -202,7 +202,7 @@ options! {
             "Adds frames for smoother motion. Needs DLSS, FSR or XeSS upscaling. It adds input delay, so turn it on \
              when the game already runs at 40 FPS or more."),
         "frame_generator" => row("Frame generation type",
-            "MVFG, which PascalVODKA uses, works on every card and gives 2x. DLSS needs an RTX card.")
+            "MVFG, which PascalVice uses, works on every card and gives 2x. DLSS needs an RTX card.")
             .when(|v| v("frame_generation") > 0.0),
         "reflex" => row("NVIDIA Reflex",
             "Makes the game react faster to your input. Boost also keeps the GPU clock high, which uses more power."),
@@ -295,7 +295,7 @@ options! {
             .slider().when(|v| v("hdr") > 0.0),
         "hdr_paper_white" => row("HUD brightness", "Brightness of the HUD, the menus and these overlays.")
             .slider().when(|v| v("hdr") > 0.0),
-        // PascalVODKA's two live picture rows.
+        // PascalVice's two live picture rows.
         "exposure" => row("Exposure",
             "Brightens or darkens the finished picture, in EV steps from -2 to +2. Applies at once."),
         "lighting_preset" => row("Lighting preset",
@@ -512,7 +512,7 @@ pub(super) fn choice(key: &str, text: &'static str) -> Cow<'static, str> {
         ("panel_position", "bottom-left") => "Bottom left",
         ("panel_position", "bottom-right") => "Bottom right",
         ("upscaler", "off") => "TAAU",
-        // PascalVODKA's steps between Performance and Ultra performance.
+        // PascalVice's steps between Performance and Ultra performance.
         ("upscaler_mode", "0.4") => "40%",
         ("upscaler_mode", "0.45") => "45%",
         ("lighting_preset", "file") => "File",

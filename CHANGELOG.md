@@ -4,6 +4,11 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+- Renamed the launcher, window and in-game labels to PascalVice and applied the violet launcher theme. New builds write `PascalVice.ini` and can still read prior settings files.
+- Added startup checks and a **Check for updates** button for official stable GitHub releases. Installation requires confirmation, verifies the release ZIP, and opens a new copy while retaining the original. See the [update guide](docs/support.md#updating-pascalvice).
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**

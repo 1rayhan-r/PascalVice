@@ -16,6 +16,7 @@ use crate::choices::{Choices, Size};
 pub const GAME: &str = "game_scarlett_master.exe";
 /// The title's shaders, beside it.
 const SHADERS: &str = "shaders.rpf";
+pub const ANSWERS: &str = "PascalVice.ini";
 
 /// Everything beside `vice.exe`.
 pub struct Folders {
@@ -136,10 +137,9 @@ impl Folders {
         };
         if want_v2 && v2.is_file() { v2 } else { self.engine().join("vodka.exe") }
     }
-    /// Where the answers are kept: `PascalVODKA.ini` (`vice.ini` before
-    /// the launcher was renamed, read while the new file is not there).
+    /// Save in the current format; keep earlier settings files as backups.
     pub fn answers(&self) -> PathBuf {
-        self.root.join("PascalVODKA.ini")
+        self.root.join(ANSWERS)
     }
     pub fn logs(&self) -> PathBuf {
         self.root.join("logs")
@@ -216,11 +216,19 @@ impl Folders {
         self.data(choices).join("7952987A").join("settings.ini")
     }
 
-    /// The text of `vice.ini`; empty if there is none.
+    /// A current config takes precedence, even if deliberately empty.
+    pub fn read_answers(&self) -> io::Result<Vec<u8>> {
+        for name in [ANSWERS, "PascalVODKA.ini", "vice.ini"] {
+            match fs::read(self.root.join(name)) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                result => return result,
+            }
+        }
+        Ok(Vec::new())
+    }
+
     pub fn answered(&self) -> String {
-        let bytes = fs::read(self.answers())
-            .or_else(|_| fs::read(self.root.join("vice.ini")))
-            .unwrap_or_default();
+        let bytes = self.read_answers().unwrap_or_default();
         String::from_utf8_lossy(&bytes).into_owned()
     }
 

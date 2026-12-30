@@ -3,34 +3,33 @@
 //! letters, rounded fields, the Play button and its glow. A pixel is
 //! `0xRRGGBB`, the top row comes first.
 //!
-//! The colours are chea.to's: deep navy, royal blue and the pale blues of the
-//! target.
+//! PascalVice's sunset palette: deep violet, orchid and pale lavender.
 
 pub type Colour = [f32; 3];
 
 /// The window behind everything.
-pub const INK: u32 = 0x040815;
+pub const INK: u32 = 0x100b1d;
 /// A field.
-pub const PANEL: u32 = 0x0d1830;
+pub const PANEL: u32 = 0x1d1531;
 /// A field that cannot be changed now.
-pub const PANEL_OFF: u32 = 0x0a1223;
+pub const PANEL_OFF: u32 = 0x171023;
 /// The edge of a field.
-pub const EDGE: u32 = 0x1d3360;
+pub const EDGE: u32 = 0x40305f;
 /// The edge of a field under the mouse.
-pub const EDGE_HOT: u32 = 0x3a5fa8;
-pub const ROYAL: u32 = 0x256ef3;
-pub const DEEP: u32 = 0x0c49a5;
-pub const SKY: u32 = 0x86aae9;
-pub const PERI: u32 = 0xb5c8f3;
-pub const ICE: u32 = 0xf2f7ff;
+pub const EDGE_HOT: u32 = 0x8053ae;
+pub const ROYAL: u32 = 0x9050d6;
+pub const DEEP: u32 = 0x7039aa;
+pub const SKY: u32 = 0xd297f5;
+pub const PERI: u32 = 0xe4bafb;
+pub const ICE: u32 = 0xfff2ff;
 /// Answers.
-pub const TEXT: u32 = 0xdbe5f8;
+pub const TEXT: u32 = 0xf1e6f8;
 /// Questions.
-pub const LABEL: u32 = 0x9fb2d6;
+pub const LABEL: u32 = 0xc5abd9;
 /// The line that explains.
-pub const MUTED: u32 = 0x7d8fb3;
+pub const MUTED: u32 = 0xa58db9;
 /// What cannot be chosen now.
-pub const DIM: u32 = 0x4d5d80;
+pub const DIM: u32 = 0x725c87;
 
 pub const fn rgb(hex: u32) -> Colour {
     [
@@ -71,17 +70,17 @@ fn noise(x: u32, y: u32) -> f32 {
 }
 
 const SKY_STOPS: [(f32, u32); 4] = [
-    (0.0, 0x02050e),
-    (0.5, 0x081634),
-    (0.85, 0x12306e),
-    (1.0, 0x2a5cc0),
+    (0.0, 0x080511),
+    (0.5, 0x25153c),
+    (0.85, 0x522971),
+    (1.0, 0xac4976),
 ];
 /// The target's rings from the outside in, as in chea.to's sign.
 const RINGS: [(f32, u32); 4] = [
-    (1.0, 0xb5c8f3),
-    (0.78, 0x3a72d0),
-    (0.56, 0x0c49a5),
-    (0.33, 0x86aae9),
+    (1.0, 0xe4bafb),
+    (0.78, 0xac5fe1),
+    (0.56, 0x7039aa),
+    (0.33, 0xd297f5),
 ];
 
 /// The head of the window: stars, the target low at the right, cut into
@@ -134,7 +133,7 @@ pub fn header(w: i32, h: i32) -> Vec<u32> {
                 // The grid: lines across, closer together further away, and
                 // lines that meet where the target sets.
                 let t = (y - horizon) / (height - horizon);
-                let floor = mix(rgb(0x0a1a40), rgb(INK), t.powf(0.6));
+                let floor = mix(rgb(0x24173c), rgb(INK), t.powf(0.6));
                 let depth = 1.0 / (t + 0.08);
                 let across = ((depth * 1.6).fract() - 0.5).abs();
                 let across = ((across - 0.5 + 0.06 / depth.sqrt()) * 6.0).clamp(0.0, 1.0);
@@ -187,10 +186,10 @@ pub fn stamp(pixels: &mut [u32], w: i32, mask: &[u8], mw: i32, x0: i32, y0: i32,
     let glow = blur(mask, mw, mh, (outline * 4).max(2));
     let h = pixels.len() as i32 / w.max(1);
     let chrome = [
-        (0.0, 0xf2f7ff),
-        (0.38, 0xa9c4f6),
-        (0.62, 0x5d93f2),
-        (1.0, 0x1d5ee6),
+        (0.0, 0xfff2ff),
+        (0.38, 0xe3b4f2),
+        (0.62, 0xbf80f3),
+        (1.0, 0x8b48c3),
     ];
     for y in 0..mh {
         for x in 0..mw {
@@ -219,7 +218,7 @@ pub fn stamp(pixels: &mut [u32], w: i32, mask: &[u8], mw: i32, x0: i32, y0: i32,
             let back = mix(rgb(pixels[index]), rgb(ROYAL), halo);
             let run = ((y as f32 - top) / (bottom - top).max(1.0)).clamp(0.0, 1.0);
             let face = mix(between(&chrome, run), rgb(ICE), (cover - inner).max(0.0) * 0.8);
-            let edged = mix(back, rgb(0x01030a), outer);
+            let edged = mix(back, rgb(0x080410), outer);
             pixels[index] = pixel(mix(edged, face, cover));
         }
     }
@@ -322,7 +321,7 @@ pub fn button(
     let (left, right) = if enabled {
         (rgb(DEEP), rgb(ROYAL))
     } else {
-        (rgb(0x1c2740), rgb(0x26355a))
+        (rgb(0x251a38), rgb(0x3d2b54))
     };
     let shade = if pressed {
         0.82
@@ -357,7 +356,7 @@ pub fn button(
     out
 }
 
-/// The ground around the Play button: blue light that fades out from a
+/// The ground around the Play button: violet light that fades out from a
 /// rounded rectangle `spread` pixels in from each side.
 pub fn glow(w: i32, h: i32, spread: i32, strength: f32) -> Vec<u32> {
     let (width, height, s) = (w as f32, h as f32, spread as f32);
@@ -432,11 +431,13 @@ mod tests {
     #[test]
     fn a_button_has_round_corners_and_white_letters_show_on_it() {
         let (w, h) = (420, 44);
-        let b = button(w, h, &vec![INK; (w * h) as usize], false, true, false, false);
-        assert_eq!(b[0], INK);
-        for x in [6, w / 2, w - 7] {
-            let contrast = 1.05 / (light(b[(h / 2 * w + x) as usize]) + 0.05);
-            assert!(contrast > 4.0, "{contrast} at {x}");
+        for hot in [false, true] {
+            let b = button(w, h, &vec![INK; (w * h) as usize], false, true, hot, false);
+            assert_eq!(b[0], INK);
+            for x in [6, w / 2, w - 7] {
+                let contrast = 1.05 / (light(b[(h / 2 * w + x) as usize]) + 0.05);
+                assert!(contrast > 4.0, "{contrast} at {x}, hot={hot}");
+            }
         }
     }
 

@@ -1,13 +1,16 @@
 @echo off
 setlocal
 rem Translates the game's own program files for a CPU without AVX2 (Intel before Haswell).
-rem PascalVODKA.exe does this by itself; this is the way by hand. Once per game build. Reads your game folder, writes victory-ivb-*.dll into cache\images.
+rem PascalVice.exe does this by itself; this is the way by hand. Once per game build. Reads your game folder, writes victory-ivb-*.dll into cache\images.
 chcp 65001 >nul
 set "ROOT=%~dp0..\.."
 set "GAME=%~1"
 set "OUT=%~2"
 if "%OUT%"=="" set "OUT=%ROOT%\cache\images"
-if "%GAME%"=="" if exist "%ROOT%\PascalVODKA.ini" for /f "usebackq tokens=1* delims==" %%a in (`findstr /b /c:"game = " "%ROOT%\PascalVODKA.ini"`) do for /f "tokens=* delims= " %%g in ("%%b") do set "GAME=%%g"
+set "CONFIG=%ROOT%\PascalVice.ini"
+if not exist "%CONFIG%" set "CONFIG=%ROOT%\PascalVODKA.ini"
+if not exist "%CONFIG%" set "CONFIG=%ROOT%\vice.ini"
+if "%GAME%"=="" if exist "%CONFIG%" for /f "usebackq tokens=1* delims==" %%a in (`findstr /b /c:"game = " "%CONFIG%"`) do for /f "tokens=* delims= " %%g in ("%%b") do set "GAME=%%g"
 if "%GAME%"=="" set /p "GAME=Game folder (the one with game_scarlett_master.exe): "
 if not exist "%GAME%\game_scarlett_master.exe" (
   echo There is no game_scarlett_master.exe in "%GAME%".
@@ -32,7 +35,7 @@ echo Translating the files in "%GAME%". This can take several minutes...
 py -3.12 "%~dp0aot_patch_pe.py" --game-dir "%GAME%" --out-dir "%OUT%" || goto :failed
 :done
 echo.
-echo Done. Start PascalVODKA.exe and press Play.
+echo Done. Start the PascalVice launcher and press Play.
 pause
 exit /b 0
 :failed

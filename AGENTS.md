@@ -5,7 +5,7 @@ These instructions apply throughout this repository unless a more specific check
 ## Before changing anything
 
 - Check branch, status, and existing changes. Preserve changes you didn't make. Keep the task narrowly scoped; don't reset or clean other worktrees.
-- Read the affected implementation, tests, and notices. Check paths and commands against the tree; `vice` and `larp` are Cargo packages, while the 0.9.22 launcher is `PascalVODKA.exe`.
+- Read the affected implementation, tests, and notices. Check paths and commands against the tree; `vice` and `larp` are Cargo packages, and active builds use `PascalVice.exe`. The published 0.9.22 archive still uses `PascalVODKA.exe`.
 - Work only with open-source or otherwise authorized inputs. Never acquire or commit game files, saves, dumps, private logs, credentials, or proprietary assets. Preserve third-party notices; attribute upstream changes by project, author, and commit or PR.
 
 ## Changes and evidence

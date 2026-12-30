@@ -37,7 +37,7 @@ pub enum End {
 const ROOM: u64 = 20 << 30;
 
 const LIMIT: &str = "The NVIDIA driver allows a game only a small space for its shaders, and this game can crash when \
-it is full. PascalVODKA can raise that limit for its engine (vodka.exe). It is done once, and Windows will ask for \
+it is full. PascalVice can raise that limit for its engine (vodka.exe). It is done once, and Windows will ask for \
 administrator rights.\n\nRaise it now?";
 
 const DRIVER: &str = "The graphics card or its driver has changed since the shaders were prepared, so they have to be \

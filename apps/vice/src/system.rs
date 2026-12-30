@@ -44,7 +44,7 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 /// A message box; whether it was answered with Yes or OK.
 pub fn say(owner: HWND, text: &str, kind: MESSAGEBOX_STYLE) -> bool {
     // SAFETY: both texts end with a zero and outlive the call.
-    let answer = unsafe { MessageBoxW(owner, wide(text).as_ptr(), w!("PascalVODKA"), kind) };
+    let answer = unsafe { MessageBoxW(owner, wide(text).as_ptr(), w!("PascalVice"), kind) };
     answer == IDYES || answer == IDOK
 }
 

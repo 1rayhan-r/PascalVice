@@ -1,4 +1,4 @@
-//! What the window asks, and `PascalVODKA.ini`, which remembers the answers.
+//! What the window asks, and `PascalVice.ini`, which remembers the answers.
 
 use std::fmt::Write;
 use std::path::PathBuf;
@@ -207,7 +207,7 @@ pub static QUESTIONS: [Question; 13] = [
     Question {
         key: "share",
         label: "Share stats",
-        hint: "Off unless you turn it on. When on, after you quit the game one report goes to the PascalVODKA survey: card, CPU, resolution, these settings and frame times. No name, IP or path.",
+        hint: "Off unless you turn it on. When on, after you quit the game one report goes to the PascalVice survey: card, CPU, resolution, these settings and frame times. No name, IP or path.",
         answers: &[answer("off", "Off", &[]), answer("on", "On", &[])],
     },
     // Last, so that the survey's list of answers keeps its order.
@@ -404,7 +404,7 @@ impl Choices {
     /// The text of `vice.ini`.
     pub fn text(&self) -> String {
         let mut out =
-            String::from("; What PascalVODKA asked last time. Delete this file to start over.\r\n");
+            String::from("; What PascalVice asked last time. Delete this file to start over.\r\n");
         let _ = write!(out, "game = {}\r\n", self.game.display());
         let _ = write!(out, "resolution = {}x{}\r\n", self.size.0, self.size.1);
         for (question, &a) in QUESTIONS.iter().zip(&self.answers) {
