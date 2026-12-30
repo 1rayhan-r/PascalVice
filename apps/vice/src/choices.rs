@@ -214,7 +214,7 @@ pub static QUESTIONS: [Question; 13] = [
     Question {
         key: "hang_guard",
         label: "Hang workaround",
-        hint: "For GTX 10 cards that crash with 0x887A0006. Neither is a proven fix. On helped two players and is slower. Light costs less and is newer: if it still crashes, use On. Leave it off if you have no crashes.",
+        hint: "For GTX 10 cards that crash with 0x887A0006. Neither is a proven fix. Light is faster but less tested: if it still crashes, use On. Leave it off if you have no crashes.",
         answers: &[
             answer("off", "Off", &[]),
             answer("on", "On (slower)", &[("LARP_MESH_DRAIN", "all:8")]),
