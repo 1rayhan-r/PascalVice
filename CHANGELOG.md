@@ -4,6 +4,11 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+- Bounced light on matte surfaces far away (from roughly 80 m at 1920 pixels across) keeps more of its history, which
+  should reduce flicker on far trees at dusk. Ported from Tequila by way of SandyPascal; not yet compared in the game.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**

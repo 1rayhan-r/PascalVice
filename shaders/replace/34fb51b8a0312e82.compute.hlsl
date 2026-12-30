@@ -416,7 +416,16 @@ void main(uint3 dtid : SV_DispatchThreadID)
             float roughMod4 = select(isMat1Or2 & (cbMain400.x > 0.0f), mad(cbMain400.y, 1.0f - rough4, rough4), rough4);
 
             specHistFactor = specHistScale * roughMod4;
-            effHistCount = min((int)max(1.0f, 16.0f * conf * specHistFactor), histCount);
+            // Far trees and water flicker at dusk (ported from recompdev/tequila 87203799):
+            // rough4 carries the final gather's probe stability (0..15). Far away, one step
+            // of probe jitter lands on another tree or stretch of water and cuts the history
+            // to one frame, again and again. Where a pixel covers more than 5 cm (all of it
+            // from 13 cm), matte surfaces keep their history through that false alarm. The
+            // tests of depth, normal and surface class above are unchanged.
+            float pixelMetres = linearZ * (2.0f * screenParams.z) * length(float3(cam8.z, cam24.y, cam40.x));
+            float farAway = select(isMat1Or2, 0.0f, saturate((pixelMetres - 0.05f) * 12.5f));
+            float histKeep = (16.0f * conf) * lerp(specHistFactor, specHistScale, farAway);
+            effHistCount = min((int)max(1.0f, histKeep), histCount);
             int clampedHist = min(select(isMat1Or2, maxHistB, maxHistA), effHistCount);
             blendFactor = 1.0f - (1.0f / (float)clampedHist);
 
