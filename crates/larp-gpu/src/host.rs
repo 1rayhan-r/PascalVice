@@ -24211,6 +24211,11 @@ impl Host {
                 sc
             };
             crate::hdr::apply_swap_chain(&swap_chain, format);
+            // The title still loads for a while: its first generated frame need
+            // not stand still for the compiler.
+            if crate::dlssfg::mvfg_selected_at_start() {
+                crate::mvfg::ahead(&self.device);
+            }
             // DXGI's own Alt+Enter puts the swap chain into its full-screen
             // state, where a flip-model swap chain presents nothing until
             // its buffers are made again for the screen; ours follow the

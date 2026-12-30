@@ -14,8 +14,9 @@
 //! is made, or after a reset, has no frame before: the generated frames are the title's picture.
 //!
 //! The passes are recorded on [`crate::dlssfg`]'s list, with a root signature, pipelines and a shader-visible heap of
-//! their own; the shaders are compiled by `D3DCompile` when the first context is made (`crate::host::compile`,
-//! cs_5_1). A failure there makes no context, and [`crate::dlssfg`] says why.
+//! their own; the shaders are compiled by `D3DCompile` (`crate::host::compile`, cs_5_1): ahead, on a
+//! thread of their own, if MVFG is picked at the start ([`ahead`]), else when the first context is made. A failure there
+//! makes no context, and [`crate::dlssfg`] says why.
 //!
 //! The last pass took half of the card's time for all of it. It has a second program for the usual case alone
 //! ([`PLAIN`], `Live::CardWork`), which gives the same picture in half the time.
@@ -234,6 +235,23 @@ unsafe impl Sync for Shared {}
 fn shared(device: &ID3D12Device) -> Result<&'static Shared, String> {
     static SHARED: OnceLock<Result<Shared, String>> = OnceLock::new();
     SHARED.get_or_init(|| Shared::new(device)).as_ref().map_err(Clone::clone)
+}
+
+/// Has the passes compiled now, on a thread of its own. They take about half a second, and the first generated frame,
+/// made by the thread that presents, would stand still for them. A context asked for meanwhile waits for what is left
+/// of it ([`shared`] makes them once); a failure is kept and said there.
+pub(crate) fn ahead(device: &ID3D12Device) {
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    if ASKED.swap(true, Relaxed) {
+        return;
+    }
+    let device = device.clone();
+    let make = move || {
+        let _ = shared(&device);
+    };
+    if let Err(error) = std::thread::Builder::new().name("larp-mvfg-ahead".into()).spawn(make) {
+        tracing::warn!(%error, "MVFG frame generation: no thread to compile its passes ahead; the first generated frame waits for them");
+    }
 }
 
 impl Shared {

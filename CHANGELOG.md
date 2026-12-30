@@ -4,6 +4,13 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+**Fixed**
+
+- The game no longer stands still for about half a second when MVFG frame generation starts, if it is picked before the
+  game starts. Its shaders are now compiled while the game loads. Turning MVFG on in F10 still has the short stop.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**
