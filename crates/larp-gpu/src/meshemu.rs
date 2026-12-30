@@ -385,7 +385,7 @@ static TURNS: std::sync::Mutex<Turns> =
 pub(crate) fn indexed_now() -> bool {
     match indexed() {
         Indexed::Off => false,
-        Indexed::On => true,
+        Indexed::On => crate::live::on(crate::live::Live::MeshIndexed),
         Indexed::Turns => {
             let frame = crate::frame::current();
             TURNS.lock().unwrap_or_else(|e| e.into_inner()).at(frame, std::time::Instant::now());

@@ -20,7 +20,7 @@
 //! A line of `fsr.<name>=<number>` sets one of the upscaler's tuning values
 //! (`crate::fsr::tuning`), for as long as it stands there.
 //!
-//! A line of `drain=<n>|off|default` changes the count of `LARP_MESH_DRAIN`,
+//! A line of `drain=<n>|off|default[@<programs>]` changes `LARP_MESH_DRAIN`,
 //! where that is set (`crate::meshdrain`).
 //!
 //! A line of `take=<name>` asks for a take of the next frames
@@ -134,11 +134,15 @@ pub enum Live {
     /// Frame generation, where it was asked for: not a way of doing
     /// something, but what a test compares it with.
     Generation,
+    /// Emulated mesh draws come from an index buffer the card fills first,
+    /// where `LARP_MESH_INDEXED` allows it (`crate::meshemu`): what that saves,
+    /// and what it costs to go without.
+    MeshIndexed,
 }
 
 /// Each switch, its name in the file, its variable, and how it starts
 /// without one.
-const ALL: [(Live, &str, &str, bool); 34] = [
+const ALL: [(Live, &str, &str, bool); 35] = [
     (Live::MipUpdates, "mip_updates", "LARP_SMOOTH_MIP_UPDATES", true),
     (Live::TextureCopies, "texture_copies", "LARP_SMOOTH_TEXTURE_COPIES", true),
     (Live::Waits, "waits", "LARP_SMOOTH_WAITS", true),
@@ -173,6 +177,7 @@ const ALL: [(Live, &str, &str, bool); 34] = [
     (Live::WaterCalm, "water_calm", "LARP_LIVE_WATER_CALM", false),
     (Live::Letters, "letters", "LARP_LIVE_LETTERS", true),
     (Live::Generation, "generation", "LARP_LIVE_GENERATION", true),
+    (Live::MeshIndexed, "mesh_indexed", "LARP_LIVE_MESH_INDEXED", true),
 ];
 
 static ON: LazyLock<[AtomicBool; ALL.len()]> = LazyLock::new(|| {
