@@ -2654,6 +2654,12 @@ pub(crate) fn present(
         RESERVED_EACH.store(0, Relaxed);
         return aside(p, failed);
     }
+    // MVFG's passes are compiled on a thread of their own; the title's frames
+    // are shown as they are until they are there.
+    if generator == Generator::Mvfg && !crate::mvfg::ready(&host.device) {
+        RESERVED_EACH.store(0, Relaxed);
+        return aside(p, &STEPPED_ASIDE);
+    }
     // A context of other sizes or of another generator goes before the next
     // is made, as the pictures do (`Presenting::pictures_for`).
     if p.feature.as_ref().is_some_and(|f| f.made_for != wanted || f.generator != generator) {

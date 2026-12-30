@@ -8,8 +8,9 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 **Fixed**
 
-- The game no longer stands still for about half a second when MVFG frame generation starts, if it is picked before the
-  game starts. Its shaders are now compiled while the game loads. Turning MVFG on in F10 still has the short stop.
+- MVFG frame generation no longer compiles its shaders on the thread that shows the picture, which stopped the game for
+  about half a second. They are compiled while the game loads, or in the background when MVFG is turned on in F10; the
+  game's own frames are shown until they are ready.
 
 ## 0.9.22 (30 December 2026)
 
