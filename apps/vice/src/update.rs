@@ -19,6 +19,9 @@ pub const RELEASES: &str = "https://github.com/CheatoOfficial/PascalVice/release
 pub const DISABLE_STARTUP_CHECK: &str = "PascalVice.update-off";
 const LATEST: &str = "https://api.github.com/repos/CheatoOfficial/PascalVice/releases/latest";
 const MAX_JSON: u64 = 1024 * 1024;
+/// The longest a download may take. A slow line gets its time; one that stands
+/// still is given up on much sooner, see [`curl`].
+const DOWNLOAD_SECONDS: u32 = 2 * 60 * 60;
 const MAX_ZIP: u64 = 512 * 1024 * 1024;
 const MAX_EXPANDED: u64 = 1024 * 1024 * 1024;
 const REPARSE: u32 = 0x0400;
@@ -103,6 +106,8 @@ fn select(json: &Value, installed: &str) -> io::Result<Option<Offer>> {
     }))
 }
 
+/// Windows' own curl, for at most `seconds`. It also gives up after a minute
+/// below 1 KB/s.
 fn curl(limit: u64, seconds: u32) -> io::Result<Command> {
     let system = std::env::var_os("SystemRoot")
         .ok_or_else(|| invalid("Windows system directory not found."))?;
@@ -123,6 +128,10 @@ fn curl(limit: u64, seconds: u32) -> io::Result<Command> {
         "8",
         "--max-time",
         &seconds.to_string(),
+        "--speed-limit",
+        "1024",
+        "--speed-time",
+        "60",
         "--max-filesize",
         &limit.to_string(),
         "--user-agent",
@@ -412,7 +421,7 @@ pub fn install(from: &Folders, offer: &Offer) -> io::Result<PathBuf> {
     {
         let mut file = OpenOptions::new().write(true).create_new(true).open(&zip)?;
         receive(
-            curl(offer.bytes, 300)?.args(["--", &offer.url]),
+            curl(offer.bytes, DOWNLOAD_SECONDS)?.args(["--", &offer.url]),
             &mut file,
             offer.bytes,
         )?;
