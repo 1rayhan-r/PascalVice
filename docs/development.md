@@ -20,6 +20,8 @@ It recreates `dist\BudgetVice\` and writes `dist\PascalVODKA-<version>.zip`. Don
 
 ## Source map
 
+[MAP.md](https://github.com/CheatoOfficial/PascalVice/blob/main/MAP.md) lists every part of the repository. The main areas:
+
 | Area | Location |
 | --- | --- |
 | Windows launcher and settings choices | [apps/vice](https://github.com/CheatoOfficial/PascalVice/tree/main/apps/vice) · Cargo package `vice` |

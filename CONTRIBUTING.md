@@ -20,7 +20,7 @@ Only attach material you are authorized to publish. Redact secrets, paths, usern
 
 1. Fork the GitHub repository, start a branch from current `main`, and keep each PR to one coherent change. Use a draft if validation is pending.
 2. Follow the [development guide](docs/development.md). Add a regression test where practical; update user-facing docs for any changed settings, defaults, outputs, or limitations. Don't include build artifacts, caches, runtime downloads, saves, local logs, or unrelated formatting.
-3. For a port, link the source project and exact commit or PR, attribute its authors, preserve licence notices and describe what changed or was left out. Update [CREDITS.md](CREDITS.md) when applicable. Do not port material you cannot redistribute.
+3. For a port, link the source project and exact commit or PR, attribute its authors, preserve licence notices and describe what changed or was left out. Update [CREDITS.md](CREDITS.md) when applicable, and [CARRY.md](CARRY.md) if the change is listed there. Do not port material you cannot redistribute.
 4. Describe the behaviour before and after, link any related issue, and include the actual commands and outcomes. For visual, performance or stability claims, provide matched evidence, hardware and drivers, conditions and limitations. Distinguish local tests from upstream claims; list what you did not test.
 5. Open the PR against `main` and use its checklist. Use `Fixes #…` only if merging resolves the issue. Keep separate fixes separate rather than hiding them in a backport.
 
