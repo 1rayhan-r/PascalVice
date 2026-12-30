@@ -7173,9 +7173,9 @@ fn ambient_count(which: usize) {
             *last = Some(now);
             let [direct, indirect, ran, failed] = [0, 1, 2, 3].map(|i| AMBIENT_COUNTS[i].swap(0, Ordering::Relaxed));
             tracing::info!(direct, indirect, ran, failed, "stand-in: the resolve's dispatches over 5 s");
-            let [[radiance_ran, radiance_failed], [air_ran, air_failed], [miss_ran, miss_failed]] =
-                [0, 1, 2].map(|r| [0, 1].map(|k| AMBIENT_ROLE_COUNTS[r][k].swap(0, Ordering::Relaxed)));
-            if radiance_ran + radiance_failed + air_ran + air_failed + miss_ran + miss_failed > 0 {
+            let [[radiance_ran, radiance_failed], [air_ran, air_failed], [miss_ran, miss_failed], [alpha_air_ran, alpha_air_failed]] =
+                [0, 1, 2, 3].map(|r| [0, 1].map(|k| AMBIENT_ROLE_COUNTS[r][k].swap(0, Ordering::Relaxed)));
+            if radiance_ran + radiance_failed + air_ran + air_failed + miss_ran + miss_failed + alpha_air_ran + alpha_air_failed > 0 {
                 tracing::info!(
                     radiance_ran,
                     radiance_failed,
@@ -7183,6 +7183,8 @@ fn ambient_count(which: usize) {
                     air_failed,
                     miss_ran,
                     miss_failed,
+                    alpha_air_ran,
+                    alpha_air_failed,
                     "stand-in: the other roles over 5 s"
                 );
             }
@@ -7192,10 +7194,10 @@ fn ambient_count(which: usize) {
 }
 
 /// The other roles' stand-ins over the same 5 s, recorded and found no image:
-/// Radiance, Air and Miss in that order. Before every role looked up promoted
+/// Radiance, Air, Miss and AlphaAir in that order. Before every role looked up promoted
 /// images, a role whose images were promoted failed here silently, as the
 /// resolve did before 4b45fe80.
-static AMBIENT_ROLE_COUNTS: [[AtomicU64; 2]; 3] = [const { [const { AtomicU64::new(0) }; 2] }; 3];
+static AMBIENT_ROLE_COUNTS: [[AtomicU64; 2]; 4] = [const { [const { AtomicU64::new(0) }; 2] }; 4];
 
 /// Index of a role other than the resolve in [`AMBIENT_ROLE_COUNTS`].
 fn ambient_role_index(role: crate::ambient::Role) -> Option<usize> {
@@ -7205,6 +7207,7 @@ fn ambient_role_index(role: crate::ambient::Role) -> Option<usize> {
         Role::Radiance => Some(0),
         Role::Air => Some(1),
         Role::Miss => Some(2),
+        Role::AlphaAir => Some(3),
     }
 }
 
@@ -11038,6 +11041,7 @@ impl State {
                             || (crate::ambient::specular_alpha() && layer == crate::ambient::MISS_ALPHA)
                     }
                     crate::ambient::Role::Air => crate::ambient::air_on(),
+                    crate::ambient::Role::AlphaAir => crate::ambient::alpha_air_on(),
                     _ => true,
                 };
                 let (ran, recorded) = self.ambient(list, p, role);
@@ -11143,7 +11147,7 @@ impl State {
     /// [`Self::ambient`]; `glossed`: the bound of what glossy surfaces reflect
     /// was recorded (`crate::ambient::gloss_after`), whatever is returned.
     fn ambient_in(&self, list: &HostList, p: &HostPipeline, role: crate::ambient::Role, glossed: &mut bool) -> bool {
-        use crate::ambient::{AIR, DEPTH, LIGHT, MISS_DEPTH, MISS_LIGHT, MissNote, RADIANCE, Role, Views};
+        use crate::ambient::{AIR, ALPHA_AIR, DEPTH, LIGHT, MISS_DEPTH, MISS_LIGHT, MissNote, RADIANCE, Role, Views};
         let Some(stage) = p.stages.first() else {
             return false;
         };
@@ -11354,6 +11358,7 @@ impl State {
             Role::Radiance => RADIANCE,
             Role::Miss => MISS_LIGHT,
             Role::Air => AIR,
+            Role::AlphaAir => ALPHA_AIR,
         };
         // The first entry of `kind` the program reads whose resource fits.
         let scan = |kind: ResourceType, fits: &dyn Fn(&D3D12_RESOURCE_DESC) -> bool| {
@@ -11440,6 +11445,7 @@ impl State {
                 && of.Format.0 == 26
                 && crate::ambient::without_depth(list, &Views {
                     image,
+                    four: false,
                     depth: image,
                     size: [of.Width as u32, of.Height],
                     slices: 1,
@@ -11496,8 +11502,13 @@ impl State {
             }
             return false;
         };
-        // (R32_UINT holding R9G9B9E5; R11G11B10_FLOAT.)
-        let format = if role == Role::Resolve { 42 } else { 26 };
+        // (R32_UINT holding R9G9B9E5; R11G11B10_FLOAT; for see-through things
+        // that or R16G16B16A16_FLOAT.)
+        let format = match role {
+            Role::Resolve => of.Format.0 == 42,
+            Role::AlphaAir => matches!(of.Format.0, 10 | 26),
+            _ => of.Format.0 == 26,
+        };
         let volume = of.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
         // The miss program's image is of half the picture's size, its depth
         // (32-bit) of the whole.
@@ -11505,7 +11516,7 @@ impl State {
             Role::Miss => picture_depth(&seen, &of),
             _ => (seen.Width, seen.Height) == (of.Width, of.Height),
         };
-        if of.Format.0 != format || !sizes || volume != (role == Role::Air) {
+        if !format || !sizes || volume != matches!(role, Role::Air | Role::AlphaAir) {
             static TOLD: AtomicU64 = AtomicU64::new(0);
             if TOLD.fetch_add(1, Ordering::Relaxed) < 8 {
                 tracing::warn!(?role, program = %p.name, format = of.Format.0, image = ?(of.Width, of.Height), depth = ?(seen.Width, seen.Height, seen.Format.0), "no stand-in for the indirect light: another image");
@@ -11522,6 +11533,7 @@ impl State {
         static RAN: AtomicU64 = AtomicU64::new(0);
         let ran = crate::ambient::after(list, role, &Views {
             image,
+            four: of.Format.0 == 10,
             depth,
             size: [of.Width as u32, of.Height],
             slices: u32::from(of.DepthOrArraySize),
@@ -11529,6 +11541,12 @@ impl State {
         });
         if ran && RAN.fetch_add(1, Ordering::Relaxed) == 0 {
             tracing::info!(?role, width = of.Width, height = of.Height, "stand-in for the indirect light: first pass recorded");
+        }
+        if ran && role == Role::AlphaAir {
+            static SAID: std::sync::Once = std::sync::Once::new();
+            SAID.call_once(|| {
+                tracing::info!(program = %p.name, size = ?(of.Width, of.Height, of.DepthOrArraySize), format = of.Format.0, "limit on see-through things' light: first pass recorded");
+            });
         }
         if ran && role == Role::Miss {
             crate::ambient::note_miss(MissNote::Ran(layer));
