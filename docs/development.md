@@ -24,6 +24,8 @@ Publish the tested, complete `PascalVice-<version>.zip` as an uploaded binary as
 
 ## Source map
 
+[MAP.md](https://github.com/CheatoOfficial/PascalVice/blob/main/MAP.md) lists every part of the repository. The main areas:
+
 | Area | Location |
 | --- | --- |
 | Windows launcher and settings choices | [apps/vice](https://github.com/CheatoOfficial/PascalVice/tree/main/apps/vice) · Cargo package `vice` |

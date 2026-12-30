@@ -54,4 +54,4 @@ Start with Windows 10 or 11, a GTX 10-series GPU with at least 4 GB of VRAM and 
 - **Legacy archives:** [Cheato Git PascalVODKA](https://git.chea.to/cheato/PascalVODKA) · [GTA Hub PascalVODKA](https://git.gtahub.st/CheatoOfficial/PascalVODKA).
 - **Website:** [chea.to](https://chea.to/).
 
-The workspace is **GPL-3.0-or-later**; see [LICENSE](LICENSE) and the third-party notices listed in [CREDITS.md](CREDITS.md). Supply your own authorized game files. Do not share game files, saves, proprietary assets, or links to leaked material. PascalVice is an independent project, not affiliated with the game's developers or publisher.
+The workspace is **GPL-3.0-or-later**; see [LICENSE](LICENSE) [NOTICE.md](NOTICE.md) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Supply your own authorized game files. Do not share game files, saves, proprietary assets, or links to leaked material. PascalVice is an independent project, not affiliated with the game's developers or publisher.
