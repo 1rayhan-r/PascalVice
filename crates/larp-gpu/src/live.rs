@@ -20,6 +20,9 @@
 //! A line of `fsr.<name>=<number>` sets one of the upscaler's tuning values
 //! (`crate::fsr::tuning`), for as long as it stands there.
 //!
+//! A line of `drain=<n>|off|default` changes the count of `LARP_MESH_DRAIN`,
+//! where that is set (`crate::meshdrain`).
+//!
 //! A line of `take=<name>` asks for a take of the next frames
 //! (`crate::takes`).
 //!
@@ -311,6 +314,7 @@ fn watch(file: &std::path::Path) {
                 }
                 tracing::info!(changed, "live switches: {}", now.join(" "));
                 crate::fsr::tuning::asked(&text);
+                crate::meshdrain::asked(&text);
                 // (After what a take in the same text is to show.)
                 crate::takes::asked(&text);
             }
