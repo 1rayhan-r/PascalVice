@@ -18,8 +18,6 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
   time. The others, such as colour unpacking and fades, got a value 50 % too large. Values are now rounded down to 80,
   100, 125, 150, 200 or 250 ms. Not yet tested in the game.
 
-**Fixed**
-
 - One broken value (NaN or infinity) in the bounced light or reflections no longer stays in the picture's
   history, so it is not carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
 
@@ -30,7 +28,7 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
   should reduce flicker on far trees at dusk. Ported from Tequila by way of SandyPascal; not yet compared in the game.
 
 - When the graphics card stops responding (0x887A0006), the launcher now offers to turn on "Hang workaround" for the
-  next start. It does not ask if the workaround is on, or if `PascalVODKA.ini` has a `LARP_MESH_DRAIN` line of your own.
+  next start. It does not ask if the workaround is on, or if your settings file has a `LARP_MESH_DRAIN` line of your own.
 
 - F10 shows the resolution the game renders at before upscaling again: select "Upscaling mode" and see "Renders at".
 
