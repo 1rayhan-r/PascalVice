@@ -12,8 +12,8 @@ An engine switch without a launcher row still works as a line in `PascalVice.ini
 | --- | --- |
 | Even waits in translated shaders (`LARP_EVEN_WAITS`, on by default) | Missing. Carry item 1. |
 | Lamp shadow memory order (`LARP_LAMP_SHADOW_FENCE`, on by default) | Missing. Carry item 1. |
-| Keys F7, F8 and F9 left to mods (`LARP_RESERVE_F7`, `_F8`, `_F9`); FasterMP uses F8 and F9 | Missing. Only `LARP_RESERVE_F5` is left. Carry item 5. |
-| Performance panel without the memory list (`LARP_PERF_OVERLAY_COMPACT`) | Missing. |
+| Keys F7, F8 and F9 left to mods (`LARP_RESERVE_F7`, `_F8`, `_F9`); FasterMP uses F8 and F9 | Back as `LARP_RESERVE_F7`, `LARP_RESERVE_F8`, `LARP_RESERVE_F9` (off by default) in [#37](https://github.com/CheatoOfficial/PascalVice/pull/37). Carry item 5. |
+| Performance panel without the memory list (`LARP_PERF_OVERLAY_COMPACT`) | Back as `LARP_PERF_OVERLAY_COMPACT=1` (off by default) in [#38](https://github.com/CheatoOfficial/PascalVice/pull/38). |
 | Settings changed from a file while the game runs (`LARP_SETTINGS_LIVE`) | Replaced by `set.` lines in the live switches file (`LARP_LIVE_SWITCHES`). |
 | Skip the images for CPUs without AVX2 (`LARP_NO_IVB`) | Replaced by `LARP_IVB`. |
 | Translator for CPUs without AVX2 (`tools/ivb`) | Lost in 0.9.18 and 0.9.19, back since 0.9.20. |
