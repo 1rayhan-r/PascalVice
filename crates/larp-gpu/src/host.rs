@@ -25583,7 +25583,7 @@ fn in_flight(history: &[D3D12_AUTO_BREADCRUMB_OP], markers: &[(u32, String)], do
 /// What a device-removed report says in place of the runtime's breadcrumbs
 /// when device-removed data was off: its error for them then means only
 /// that none were kept.
-const DRED_OFF: &str = "; no GPU diagnostics requested. Enable GPU crash details in Settings > Advanced to collect DRED data.";
+const DRED_OFF: &str = "; no GPU diagnostics requested. For the next one, put the line LARP_D3D12_DRED = 1 in the launcher's .ini file, beside the launcher: the report then names the draw the card stopped on.";
 
 /// A breadcrumb command for a device-removed report: its number in the
 /// runtime's enumeration and the list method that records it.
