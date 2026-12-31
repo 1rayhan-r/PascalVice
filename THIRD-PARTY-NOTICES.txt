@@ -1,0 +1,113 @@
+THIRD-PARTY NOTICES
+
+PascalVice is licensed under GPL-3.0-or-later (see LICENSE). It contains or is
+shipped with the work of others listed here, which keeps its own licence.
+
+"Source" is the place of the licence text in this repository. "Package" is its
+place in a built package. Projects whose GPL code PascalVice builds on are in
+NOTICE.md and CREDITS.md.
+
+
+1. CODE AND FONTS BUILT INTO THE PROGRAMS
+
+D3D12 Memory Allocator, Advanced Micro Devices, Inc.
+  Licence  MIT
+  Source   crates/larp-gpu/d3d12ma/LICENSE.txt, NOTICES.txt
+  Package  engine\licenses\d3d12ma.txt, d3d12ma-notices.txt
+
+NVIDIA Image Scaling SDK 1.0.3, NVIDIA Corporation (sharpening only)
+  Licence  MIT
+  Source   crates/larp-gpu/src/nis/LICENSE.txt
+  Package  engine\licenses\nis.txt
+
+libdeflate 1.27, Eric Biggers and Google LLC
+  Licence  MIT
+  Source   third-party/libdeflate-1.27/COPYING
+  Package  engine\licenses\libdeflate.txt
+
+Opus 1.5.2, Xiph.Org and others
+  Licence  BSD-3-Clause
+  Source   third-party/opus-1.5.2/COPYING
+  Package  engine\licenses\opus.txt
+
+VI-Ultrawide 0.1.9, outcome (Copyright (c) 2026 PicaroDL)
+  Licence  MIT
+  Source   crates/larp-ultrawide/LICENSE
+  Package  engine\licenses\ultrawide.txt
+
+Archivo font, The Archivo Project Authors
+  Licence  SIL Open Font License 1.1
+  Source   crates/larp-overlay/assets/OFL.txt
+  Package  engine\licenses\archivo.txt
+
+addrlib, Advanced Micro Devices, Inc. (texture layouts follow it)
+  Licence  MIT
+  Source   third-party/notices.txt
+  Package  engine\licenses\notices.txt
+
+FFmpeg, wmaprodec.c (the XMA sound decoder follows it)
+  Licence  LGPL-2.1-or-later, used here under GPL-3.0-or-later
+  Source   third-party/notices.txt, LICENSE
+  Package  engine\licenses\notices.txt, LICENSE
+
+Rust libraries
+  Licence  each its own; Cargo.lock has the exact versions
+  Source   third-party/notices.txt for iced-x86; the others come with their
+           packages from crates.io
+  Package  engine\licenses\rust-libraries.txt, written by scripts/build.ps1
+
+
+2. PROGRAMS AND FILES IN THIS REPOSITORY, SHIPPED BESIDE THE ENGINE
+
+meshemu, first written by JamieTheAnything (d3d12.dll, meshemu-conv.exe)
+  Licence  GPL-3.0 with an added permission for the DirectX Shader Compiler
+  Source   third-party/meshemu/LICENSE, THIRD_PARTY_NOTICES.md
+  Package  engine\licenses\meshemu.txt, meshemu-notices.md
+
+Rust libraries in meshemu-conv.exe
+  Licence  MIT
+  Source   third-party/meshemu/conv/THIRD_PARTY_LICENSES.txt
+  Package  engine\meshemu\tools\meshemu-conv-licenses.txt
+
+DirectX Shader Compiler 1.8.2502, Microsoft (dxcompiler.dll, unmodified)
+  Licence  University of Illinois/NCSA (LLVM) and MIT; Microsoft's own file is
+           included too
+  Source   third-party/meshemu/bin/meshemu/tools/dxc-licenses/
+  Package  engine\meshemu\tools\dxc-licenses\
+
+Direct3D 12 Agility SDK 1.620.2, Microsoft (D3D12Core.dll, unmodified)
+  Licence  Microsoft's terms for the package Microsoft.Direct3D.D3D12:
+           https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2
+           Only a description is included here, not the text of the terms.
+  Source   third-party/agility/README.md
+  Package  engine\licenses\agility.md
+
+
+3. FILES THE BUILD DOWNLOADS
+
+scripts/build.ps1 has the address and SHA-256 of each. They are unmodified,
+except that unused parts of Python are left out.
+
+FSR (FidelityFX SDK), Advanced Micro Devices, Inc.
+  Licence  AMD's licence for the SDK
+  Package  engine\fsr\LICENSE.md
+
+XeSS SDK 3.0.2, Intel Corporation
+  Licence  Intel Simplified Software License
+  Package  engine\xess\LICENSE.txt
+
+SDL 3.4.20, Sam Lantinga and contributors
+  Licence  zlib
+  Package  engine\licenses\sdl3-license.txt
+
+Python 3.12.10, Python Software Foundation (for CPUs without AVX2)
+  Licence  Python Software Foundation License
+  Package  tools\ivb\python\LICENSE.txt
+
+iced-x86 1.21.0 for Python
+  Licence  MIT
+  Package  tools\ivb\python\iced_x86-1.21.0.dist-info\LICENSE.txt
+
+blake3 1.0.12 for Python
+  Licence  CC0-1.0 or Apache-2.0
+  Package  tools\ivb\python\blake3-1.0.12.dist-info\licenses\

@@ -145,6 +145,7 @@ try {
     if (Test-Path $package) { Remove-Item $package -Recurse -Force }
     $mesh = "$root\third-party\meshemu"
     Copy-To $package "$target\release\PascalVODKA.exe", "$root\README.md", "$root\CHANGELOG.md", "$root\CREDITS.md", "$root\LICENSE", "$root\docs"
+    Copy-To $package "$root\NOTICE.md", "$root\THIRD-PARTY-NOTICES.txt"
     # Translates the game's own code for CPUs without AVX2; the launcher runs it there, in its own Python.
     Copy-To "$package\tools\ivb" (Get-ChildItem "$root\tools\ivb" -File | ForEach-Object FullName)
     $own = "$package\tools\ivb\python"
