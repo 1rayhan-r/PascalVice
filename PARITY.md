@@ -45,7 +45,7 @@ Tick one only with a run that shows it: build, card, scene, and the log or a rec
 - [ ] A `.dll` or `.asi` mod in `mods` loads, and `LARP_NO_MODS=1` stops it.
 - [ ] Ultrawide: the HUD and menus fit at 3440x1440.
 - [x] A CPU without AVX2 reaches the world. ([#34](https://github.com/CheatoOfficial/PascalVice/issues/34): i5-2500K with a GTX 1050 Ti on 0.9.22 `engine\vodka-v2.exe`; the log shows the translated `victory-ivb` images loaded, 54 minutes, normal exit, no device removal.)
-- [ ] A save from 0.9.17 loads.
+- [x] A save from 0.9.17 loads. (EVGA GTX 1060 6GB, driver 582.78, on 0.9.22 `engine\vodka.exe` at 1280x720 FSR 0.33; 11-slot pre-0.9.18 save profile loaded cleanly into exterior daylight gameplay, 5h 04m 42s across 3,459 5s windows, 22.7 median / 22.6 avg / 27.6 max fps, 0 dropped indirect executions, `no_room=0`, `level=0`, 0 panics, ended on `0x887A0006` at 5h04m.)
 - [ ] Night: cars near street lamps are neither white nor black.
 - [ ] Day, indoors (motel room 06): no glowing specks, and the phone is readable. Both faults are known in 0.9.22.
 - [ ] The package holds every licence text that THIRD-PARTY-NOTICES.txt lists.
