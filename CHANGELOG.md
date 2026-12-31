@@ -33,9 +33,12 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
 - Comments and the player guide now state the shipped FidelityFX SDK 2.4.0 runtime (upscaler 4.1.2, frame generation
   4.0.2): AMD's loader picks FSR 4.x on supported AMD cards (the SDK notes list RDNA 2 / RX 6000 and newer; RX 6000 is
   not yet measured with PascalVice) and FSR 3.1 elsewhere (GTX 10, RX 580, RDNA 1). FSR frame generation is 2x only. (#47)
+- README showcase refresh: animated banner, feature panels, GIF demos, hardware floor board and an **In the lab** status table covering unreleased work and open draft PRs. (#43)
 
 **Pending drafts — not merged, not in a release**
 
+- Legacy resource barriers for devices without enhanced barriers (draft PR #36): RX 580 reached the world with legacy
+  barrier translation; in testing and not merged.
 - CPU floor beyond AVX1 (draft PR #41): a baseline x86-64 engine (`vodka-v1.exe`), `--target core2` translation to
   SSE4.1/SSSE3/SSE2 images for Core 2 and older CPUs, and launcher/loader selection. Native instruction tests and a
   Bochs CPU-model smoke test pass; the in-game Core 2 run has not been done.
@@ -45,6 +48,11 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
 - FL 11_0 device creation fallback (draft PR #45): when `D3D12CreateDevice` at FL 12_0 fails, the host retries at
   FL 11_0 before refusing; the Shader Model 6.6 and enhanced-barrier checks are unchanged. WARP tests pass; not yet run
   on a Maxwell 1 card (GTX 750 Ti), and no compatibility claim is made.
+- High-end PC scaling (draft PRs #49, #50, #51): larger kept-mip, inflate and DStorage cache tiers plus an opt-in
+  `VICE_CONSOLE=series-x` test override (PR #49, with optional tuning notes in `docs/support.md`); engine worker scaling
+  on 16+ logical CPUs / 32 GiB+ RAM instead of the launcher's 4/4/2 pins (PR #50); and 1440p/2160p Auto resolution
+  suggestions clamped to the screen (PR #51, coordinated with PR #44's presets). Unit tests pass; GPU validation pending.
+  Not merged, not in a release.
 
 ## 0.9.24 (31 December 2026)
 
