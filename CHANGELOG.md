@@ -4,7 +4,15 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
-## Unreleased
+## 0.9.24 (31 December 2026)
+
+- "Hang workaround" has a third choice, Light, which turns indexed mesh drawing off (`LARP_MESH_INDEXED = 0`). It is not a
+  proven fix. On a GTX 1080 Ti, on one save that crashed in 8 of 8 runs without a workaround, it did not crash in any of
+  5 runs of up to 8 minutes (one mostly indoors). In the first comparison a frame in the busiest part took about 47 ms
+  with Light and 55 ms with On; the runs ended in different places. A player also crashed after about 3.5 hours with
+  indexed drawing off, so if Light still crashes, use On.
+
+## 0.9.23 (31 December 2026)
 
 - Renamed the launcher, window and in-game labels to PascalVice and applied the violet launcher theme. New builds write `PascalVice.ini` and can still read prior settings files.
 - Added startup checks and a **Check for updates** button for official stable GitHub releases. Installation requires confirmation, verifies the release ZIP, and opens a new copy while retaining the original. See the [update guide](docs/support.md#updating-pascalvice).
@@ -30,11 +38,6 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 - When the graphics card stops responding (0x887A0006), the launcher now offers to turn on "Hang workaround" for the
   next start. It does not ask if the workaround is on, or if your settings file has a `LARP_MESH_DRAIN` line of your own.
-- "Hang workaround" has a third choice, Light, which turns indexed mesh drawing off (`LARP_MESH_INDEXED = 0`). It is not a
-  proven fix. On a GTX 1080 Ti, on one save that crashed in 8 of 8 runs without a workaround, it did not crash in any of
-  5 runs of up to 8 minutes (one mostly indoors). In the first comparison a frame in the busiest part took about 47 ms
-  with Light and 55 ms with On; the runs ended in different places. A player also crashed after about 3.5 hours with
-  indexed drawing off, so if Light still crashes, use On.
 
 - F10 shows the resolution the game renders at before upscaling again: select "Upscaling mode" and see "Renders at".
 
