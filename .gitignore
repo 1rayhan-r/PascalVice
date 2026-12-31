@@ -27,3 +27,8 @@ __pycache__/
 /dumps/
 /logs/
 vice.ini
+
+PascalVice.ini
+PascalVODKA.ini
+PascalVice.update-off
+/.pascalvice-update-*

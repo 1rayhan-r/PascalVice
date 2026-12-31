@@ -513,7 +513,7 @@ fn a_frame_pacing_variable_wins_over_the_file_and_locks_the_row() {
     let v = s.menu.shown.as_ref().unwrap();
     let Row::Setting(row) = &v.rows[v.selected] else { panic!() };
     assert_eq!(row.control, Control::Fixed("Off".into()));
-    assert_eq!(row.tag.as_ref().unwrap().text, "vice.exe");
+    assert_eq!(row.tag.as_ref().unwrap().text, "PascalVice");
     std::fs::remove_file(path).unwrap();
 }
 
@@ -657,7 +657,7 @@ fn pad_settings_and_f7_still_work_without_mouse_and_keyboard() {
     let v = s.menu.shown.as_ref().unwrap();
     let Row::Setting(row) = &v.rows[v.selected] else { panic!() };
     assert_eq!(row.control, Control::Fixed("PlayStation".into()));
-    assert_eq!(row.tag, Some("vice.exe".into()));
+    assert_eq!(row.tag, Some("PascalVice".into()));
     assert!(!v.info.reset && v.info.about.contains("LARP_PROMPTS"));
     for action in [Action::Step(-1), Action::Reset] {
         assert!(!act(&mut s, action, Instant::now()));
@@ -712,7 +712,7 @@ fn dependent_rows_follow_the_preview_and_environment_pins_block_edits() {
     s.opts.iter_mut().find(|o| o.def.key == "hdr").unwrap().env = Some(("on".into(), 1.0));
     let v = view::build(&mut s);
     let Row::Setting(row) = &v.rows[v.selected] else { panic!() };
-    assert_eq!(row.tag, Some("vice.exe".into()));
+    assert_eq!(row.tag, Some("PascalVice".into()));
     assert_eq!(row.control, Control::Fixed("On".into()));
     assert!(!v.info.reset && v.info.about.contains("LARP_HDR"));
     for key in [CONFIRM, LEFT, RESET] {
@@ -1390,4 +1390,14 @@ fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
         assert_eq!(row.tag.as_ref().unwrap().text, "Not installed");
         assert!(v.info.notice.as_ref().unwrap().contains("not installed"));
     }
+}
+
+#[test]
+fn only_the_upscalers_mode_says_what_is_rendered() {
+    let size = Some((1712, 720));
+    let said = super::view::renders_at("upscaler_mode", size);
+    assert_eq!(said, Some(("Renders at".into(), "1712×720".into())));
+    assert_eq!(super::view::renders_at("upscaler", size), None);
+    // The title's own upscaler, or no frame reset yet.
+    assert_eq!(super::view::renders_at("upscaler_mode", None), None);
 }

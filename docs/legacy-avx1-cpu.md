@@ -8,7 +8,7 @@ too, once per game build.
 
 ## What to do
 
-Nothing: press Play. `PascalVODKA.exe` sees the processor, starts `engine\vodka-v2.exe` instead of `engine\vodka.exe`, and
+Nothing: press Play. `PascalVice.exe` (named `PascalVODKA.exe` in 0.9.22) sees the processor, starts `engine\vodka-v2.exe` instead of `engine\vodka.exe`, and
 translates the game's files before the shaders are prepared. That took 14 seconds on a 16-core PC and takes longer on an
 older one. It is done again only when the game's own files change. The translator runs in its own copy of Python
 (`tools\ivb\python`), so nothing has to be installed. It writes `victory-ivb-*.dll` into `cache\images` and does not

@@ -4,6 +4,55 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased
+
+- Renamed the launcher, window and in-game labels to PascalVice and applied the violet launcher theme. New builds write `PascalVice.ini` and can still read prior settings files.
+- Added startup checks and a **Check for updates** button for official stable GitHub releases. Installation requires confirmation, verifies the release ZIP, and opens a new copy while retaining the original. See the [update guide](docs/support.md#updating-pascalvice).
+- An update takes the prepared shaders along if the drive has room, so the long first preparation is not repeated in full. Not yet tested with a real update.
+- The upscaler, its mode, frame generation, the frame generator and sharpening can be changed in F10 again. The launcher locked them. A change made in the game stays, and the launcher shows it at the next start; another answer in the launcher replaces it. With a frame-rate target on, the upscaling mode and frame generation stay with the target. A `LARP_` line of your own in the settings file still locks its row. ([#1](https://github.com/CheatoOfficial/PascalVice/issues/1))
+- Added a launcher row for VSync, off by default, and an 80% step to the upscaling mode in F10, which is the launcher's "Quality+".
+
+**Fixed**
+
+- Raising the simulation step limit (`LARP_SIM_STEP_CAP_MS`, 100 ms from the launcher) no longer changes unrelated
+  parts of the game. The game keeps that number in one place for 64 instructions, only three of which limit a frame's
+  time. The others, such as colour unpacking and fades, got a value 50 % too large. Values are now rounded down to 80,
+  100, 125, 150, 200 or 250 ms. Not yet tested in the game.
+
+- One broken value (NaN or infinity) in the bounced light or reflections no longer stays in the picture's
+  history, so it is not carried from frame to frame. Ported from Tequila by way of SandyPascal. Not claimed to fix a particular report yet.
+
+- The log now says, at most every 30 seconds, how often the game ran out of decoded sound while it still had some to
+  decode. This is to help judge reports of crackling or missing sound. It changes no sound.
+
+- Bounced light on matte surfaces far away (from roughly 80 m at 1920 pixels across) keeps more of its history, which
+  should reduce flicker on far trees at dusk. Ported from Tequila by way of SandyPascal; not yet compared in the game.
+
+- When the graphics card stops responding (0x887A0006), the launcher now offers to turn on "Hang workaround" for the
+  next start. It does not ask if the workaround is on, or if your settings file has a `LARP_MESH_DRAIN` line of your own.
+
+- F10 shows the resolution the game renders at before upscaling again: select "Upscaling mode" and see "Renders at".
+
+- MVFG frame generation no longer compiles its shaders on the thread that shows the picture, which stopped the game for
+  about half a second. They are compiled while the game loads, or in the background when MVFG is turned on in F10; the
+  game's own frames are shown until they are ready.
+
+- The frame-rate target freezes the picture less often on its way down. A change of render scale can make the game stand
+  still for 1.1 to 1.4 s (8 of 11 such steps in our GTX 1080 Ti logs). While the game is more than 12 % over the target,
+  two render-scale steps are now taken as one. Not yet tested in the game.
+
+- The log now says when Windows has moved some of the game's card memory into ordinary memory, which is slow.
+  `LARP_LOG_MOVED_MEMORY=0` turns it off.
+
+- A new install now makes the pipelines our test runs drew while the game loads, instead of at their first use in play.
+  The first start takes longer for it. `LARP_STARTER_PIPELINES=0` turns it off.
+
+**Optional**
+
+- `alpha_air=1` in `engine/ambient-live.txt` (or `LARP_AMBIENT_ALPHA_AIR = 1`) limits the light that see-through things
+  such as floating dust take. It removed the bright specks by day in motel room 06 on a GTX 1080 Ti. Other places are
+  not checked yet, so it is off by default. From deVIant-2 0.4.6 by DanShag.
+
 ## 0.9.22 (30 December 2026)
 
 **Fixed**

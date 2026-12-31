@@ -1,15 +1,15 @@
 # AVX1 (Sandy Bridge / Ivy Bridge) title-image translator
 
-Static AOT translator used by PascalVODKA's legacy CPU mode (`docs/legacy-avx1-cpu.md`).
+Static AOT translator used by PascalVice's legacy CPU mode (`docs/legacy-avx1-cpu.md`).
 
 It decodes the six Xbox Series title PE images from your own game folder, lowers unsupported instructions (AVX2, FMA, BMI1/2, ADX, LZCNT, MOVBE, SSE4A, CLZERO, MONITORX/MWAITX, EVEX forms, and F16C `VCVTPH2PS`/`VCVTPS2PH`) to Sandy Bridge AVX1 + SSE4.2 (no F16C), adds out-of-line trampolines in a new `.ivb` section, and writes `victory-ivb-<hash16>.dll`. `larp-loader` loads those images when present; the same lowered images run on Ivy Bridge as well.
 
 ## Usage
 
-The launcher runs it by itself on a CPU without AVX2, in the package's own Python (`python`, put there by `scripts/build.ps1`). By hand, double-click `make-ivb-images.cmd`: it takes the game folder from `PascalVODKA.ini` and writes into `cache\images`. Or:
+The launcher runs it by itself on a CPU without AVX2, in the package's own Python (`python`, put there by `scripts/build.ps1`). By hand, double-click `make-ivb-images.cmd`: it takes the game folder from `PascalVice.ini` (or the legacy settings file) and writes into `cache\images`. Or:
 
 ```bat
-tools\ivb\make-ivb-images.cmd "C:\path\to\game folder" "C:\path\to\PascalVODKA\cache\images"
+tools\ivb\make-ivb-images.cmd "C:\path\to\game folder" "C:\path\to\PascalVice\cache\images"
 ```
 
 Options / environment: `--game-dir` (`GTA6_GAME_DIR`), `--out-dir` (`VODKA_IVB_OUT_DIR`), `--prepared-dir` (`VODKA_PREPARED_DIR`, optional folder containing `larp-image-<hash16>.dll` prepared by the runtime; when absent the translator performs the identical preparation in Python, including TLS-callback clearing and the Ultra GI table repair).

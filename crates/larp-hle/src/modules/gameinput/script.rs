@@ -21,6 +21,10 @@
 //! RIGHT_SHOULDER, LEFT_STICK, RIGHT_STICK (any case). Each step happens
 //! once, at the first poll at or after its moment; steps due at the same
 //! poll happen in file order. A bad line refuses the whole script.
+//!
+//! With `# live` as its first line the file is looked at four times a second,
+//! and lines added to its end are played too, their seconds counted from the
+//! moment they are read: a run can be steered by what its pictures show.
 
 use std::fmt;
 use std::time::{Duration, Instant};
@@ -167,6 +171,26 @@ fn parse(text: &str) -> Result<Vec<Step>, (usize, String)> {
     Ok(steps)
 }
 
+/// The first line of a script that is read on while it plays.
+const LIVE: &str = "# live";
+/// Between two looks at such a script.
+const LOOK: Duration = Duration::from_millis(250);
+
+/// A script lines may be added to.
+struct Tail {
+    path: std::path::PathBuf,
+    /// The bytes read so far, up to the end of a line.
+    read: usize,
+    looked: Instant,
+}
+
+/// The whole lines of `text` after its first `read` bytes, and where they end.
+fn added(text: &str, read: usize) -> Option<(&str, usize)> {
+    let new = text.get(read..)?;
+    let end = new.rfind('\n')? + 1;
+    Some((&new[..end], read + end))
+}
+
 /// The host's input with the script's pad on host slot 0.
 struct Scripted {
     host: Box<dyn Source>,
@@ -178,9 +202,38 @@ struct Scripted {
     releases: Vec<(Instant, u32)>,
     sticks: [Option<(f32, f32)>; 2],
     triggers: [Option<f32>; 2],
+    tail: Option<Tail>,
 }
 
 impl Scripted {
+    /// Takes the lines added since the last look, timed from now.
+    fn read_on(&mut self, now: Instant) {
+        let Some(tail) = self.tail.as_mut().filter(|t| now.saturating_duration_since(t.looked) >= LOOK) else {
+            return;
+        };
+        tail.looked = now;
+        let Ok(text) = std::fs::read_to_string(&tail.path) else {
+            return;
+        };
+        let Some((new, read)) = added(&text, tail.read) else {
+            return;
+        };
+        tail.read = read;
+        let since = now.saturating_duration_since(self.started);
+        match parse(new) {
+            Ok(steps) => {
+                tracing::info!(steps = steps.len(), "input script: lines added");
+                self.pending.extend(steps.into_iter().map(|mut step| {
+                    if let When::Seconds(at) = &mut step.when {
+                        *at += since;
+                    }
+                    step
+                }));
+            }
+            Err((line, why)) => tracing::warn!(line, %why, "input script: added lines left out"),
+        }
+    }
+
     /// Brings the script up to now: releases first, so a press made in this
     /// poll is seen down by at least one reading.
     fn advance(&mut self) {
@@ -193,6 +246,7 @@ impl Scripted {
             }
             !due
         });
+        self.read_on(now);
         if self.pending.is_empty() {
             return;
         }
@@ -326,6 +380,11 @@ pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
                 process_age_s = format_args!("{:.1}", started.elapsed().as_secs_f64()),
                 "input script: played on pad slot 0, which is connected from now on"
             );
+            let tail = (text.lines().next().map(str::trim_end) == Some(LIVE)).then(|| Tail {
+                read: added(&text, 0).map_or(0, |(_, end)| end),
+                path,
+                looked: Instant::now(),
+            });
             Box::new(Scripted {
                 host,
                 started,
@@ -334,11 +393,28 @@ pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
                 releases: Vec::new(),
                 sticks: [None; 2],
                 triggers: [None; 2],
+                tail,
             })
         }
         Err((line, e)) => {
             tracing::warn!(path = %path.display(), line, "input script: refused, none is played: {e}");
             host
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_whole_new_lines_are_taken() {
+        let text = "# live\n1s press A\n2s pre";
+        let (new, read) = added(text, 0).unwrap();
+        assert_eq!((new, parse(new).unwrap().len()), ("# live\n1s press A\n", 1));
+        assert_eq!(added(text, read), None);
+        let more = "# live\n1s press A\n2s press B\n";
+        assert_eq!(added(more, read), Some(("2s press B\n", more.len())));
+        assert_eq!(added("", read), None);
     }
 }

@@ -14,6 +14,8 @@
 2. Extract the whole archive to a writable folder. Run **`PascalVODKA.exe`**. If automatic discovery fails, use **Browse** to select your own local installation (the folder containing `game_scarlett_master.exe`).
 3. Press **Play**. The first run prepares shaders; allow roughly 15–25 minutes, depending on the system. In-game, **F9** opens the performance display and **F10** opens settings.
 
+**Development builds:** the renamed `PascalVice.exe` launcher includes automatic update checks and a **Check for updates** button. The published v0.9.22 launcher does not have this yet; upgrade it manually when a new version is published. See [how updates work](docs/support.md#updating-pascalvice).
+
 Start with Windows 10 or 11, a GTX 10-series GPU with at least 4 GB of VRAM and a current driver, 16 GB of RAM, and 20 GB of free space. These are starting guidelines, not a support guarantee. On compatible CPUs without AVX2, the launcher selects the second engine and prepares translated images automatically; a CPU without AVX is not supported. See the [legacy CPU guide](docs/legacy-avx1-cpu.md) for what has actually been tested.
 
 **Known limits:** GTX 10-series cards can still hit the D3D12 device hang (`0x887A0006`); the optional **Hang workaround** costs performance and is not a proven fix. Indoor haze and bright particles remain open issues. The RX 580 and other GPUs without enhanced barriers are not supported by this release. See the [support guide](docs/support.md) and [changelog](CHANGELOG.md) before changing settings or reporting a regression.
@@ -38,7 +40,7 @@ Start with Windows 10 or 11, a GTX 10-series GPU with at least 4 GB of VRAM and 
 - **Test or report:** search [existing issues](https://github.com/CheatoOfficial/PascalVice/issues?q=is%3Aissue), then submit a [bug report, benchmark, or feature request](https://github.com/CheatoOfficial/PascalVice/issues/new/choose). Follow the [benchmark protocol](docs/benchmarking.md) for comparisons.
 - **Send a patch:** read the [contributor guide](https://github.com/CheatoOfficial/PascalVice/blob/main/CONTRIBUTING.md), fork the repo, and open a [pull request](https://github.com/CheatoOfficial/PascalVice/pulls) against `main`. Use a draft for work that isn't ready for review.
 - **Work with an agent:** use the checked-in [AGENTS.md](https://github.com/CheatoOfficial/PascalVice/blob/main/AGENTS.md) for repository conventions, safe test boundaries, and evidence requirements. A human contributor owns the result.
-- **Build:** use the pinned Rust toolchain, MSVC C++ Build Tools and a Windows SDK with DXC. From the repository root, run `Build.cmd`; the local package is written to `dist\BudgetVice`. The script's output is not the published `.7z` archive. See the [build and source map](docs/development.md) for commands, outputs and caveats.
+- **Build:** use the pinned Rust toolchain, MSVC C++ Build Tools and a Windows SDK with DXC. From the repository root, run `Build.cmd`; the local package is written to `dist\PascalVice`. The script's output is not the published v0.9.22 archive. See the [build and source map](docs/development.md) for commands, outputs and caveats.
 - **Report a security issue:** use [private vulnerability reporting](https://github.com/CheatoOfficial/PascalVice/security/advisories/new); see the [security policy](https://github.com/CheatoOfficial/PascalVice/blob/main/SECURITY.md).
 
 ## Project history and attribution

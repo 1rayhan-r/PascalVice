@@ -15,6 +15,12 @@
 //! sweep that did not hand settings back between its steps: not to be trusted.
 //! `LARP_TARGET_LADDER=<key>=<choice>;...` puts another in its place.
 //!
+//! A change of render scale makes the title build its targets anew, and the
+//! picture stands still for it: 1.1 to 1.4 s after 8 of 11 such steps in our
+//! logs (GTX 1080 Ti, 2026-12-30), and next to nothing after the others'. So
+//! two render-scale rungs are taken as one step while the time is far over
+//! the target ([`FAR_OVER`]).
+//!
 //! `LARP_TARGET_SHOWN=<shown fps>` with `LARP_TARGET_FG=auto` (PascalVODKA's
 //! launcher, frame generation "Auto") aims at the pictures shown instead:
 //! the ladder starts with frame generation's own steps (3x, then 4x, from
@@ -75,6 +81,9 @@ const SETTLE: Duration = Duration::from_secs(10);
 const WINDOW: Duration = Duration::from_secs(20);
 /// Over the target by this share: one rung down.
 const OVER: f64 = 1.03;
+/// Over the target by this share, two render-scale rungs go in one step: one
+/// saves about 8 % (39.7, 36.4, 33.3 ms on a GTX 1080 Ti at 3440x1440).
+const FAR_OVER: f64 = 1.12;
 /// Under the target by this share: one rung back up.
 const UNDER: f64 = 0.80;
 /// Draws in a frame of the world; the title's menus draw tens.
@@ -251,6 +260,13 @@ fn judge(median_us: f64, want_us: f64, back_us: f64, taken: usize, rungs: usize)
     }
 }
 
+/// The rungs a step down takes, `taken` being behind it: one, or two where
+/// both are render scales and one is not expected to be enough.
+fn rungs_down(ladder: &[(String, String)], taken: usize, median_us: f64, want_us: f64) -> usize {
+    let scale = |i: usize| ladder.get(i).is_some_and(|(k, _)| k == "upscaler_mode");
+    if median_us > want_us * FAR_OVER && scale(taken) && scale(taken + 1) { 2 } else { 1 }
+}
+
 /// Stepping back off rung `i`: the rung before it of the same setting, or the
 /// game's own value if there is none.
 fn back(ladder: &[(String, String)], i: usize) -> (String, String) {
@@ -308,9 +324,8 @@ pub fn presented(dt_us: u32, now: Instant) {
     let (want, back_us) = (t.want_at(t.taken), t.want_at(t.taken.saturating_sub(1)));
     let ask = match judge(median, want, back_us, t.taken, t.ladder.len()) {
         Step::Down => {
-            let (k, v) = &t.ladder[t.taken];
-            t.taken += 1;
-            Some((k.clone(), v.clone()))
+            t.taken += rungs_down(&t.ladder, t.taken, median, want);
+            Some(t.ladder[t.taken - 1].clone())
         }
         Step::Up => {
             t.taken -= 1;
@@ -337,6 +352,22 @@ pub fn presented(dt_us: u32, now: Instant) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn far_over_the_target_two_render_scales_go_in_one_step() {
+        let ladder = ladder(None, Some(0.8));
+        let want = 1e6 / 30.0;
+        assert_eq!(rungs_down(&ladder, 0, 39_700.0, want), 2);
+        assert_eq!(rungs_down(&ladder, 0, 36_400.0, want), 1);
+        // The last render scale, and what comes after, go one at a time.
+        assert_eq!(ladder[3].0, "upscaler_mode");
+        assert_eq!(rungs_down(&ladder, 2, 60_000.0, want), 2);
+        assert_eq!(rungs_down(&ladder, 3, 60_000.0, want), 1);
+        assert_eq!(rungs_down(&ladder, 4, 60_000.0, want), 1);
+        assert_eq!(rungs_down(&ladder, ladder.len() - 1, 60_000.0, want), 1);
+        // Nor frame generation's own steps.
+        assert_eq!(rungs_down(&frame_rungs(2), 0, 60_000.0, want), 1);
+    }
 
     #[test]
     fn steps() {

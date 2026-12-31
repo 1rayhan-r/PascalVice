@@ -108,6 +108,11 @@ pub(crate) enum Role {
     /// Adds the lamps' light to what the air scatters (the last program
     /// that writes that volume before it is summed up along the view).
     Air,
+    /// Filters the light that see-through things such as floating dust take
+    /// from rays (`CS_SpatialFilterAlpha`). Without ray tracing those rays
+    /// find nothing and bring the open sky's light into rooms. From
+    /// deVIant-2 0.4.6 by DanShag (GPL-3.0, 0871080a).
+    AlphaAir,
     /// Gives the reflection rays that found nothing the sky's light
     /// (`CS_RayMiss`, not `CS_RayMiss_Volumetrics` nor the screen probes').
     Miss,
@@ -122,6 +127,8 @@ pub(crate) fn role(container: &[u8]) -> Option<Role> {
         Some(Role::Radiance)
     } else if has(b"CS_AccumulateLocalLightInscatteringVolume") {
         Some(Role::Air)
+    } else if has(b"CS_SpatialFilterAlpha") {
+        Some(Role::AlphaAir)
     } else if is_miss(container) {
         Some(Role::Miss)
     } else {
@@ -152,6 +159,11 @@ pub(crate) const GLOSS: [(u8, u32); 5] = [(1, 152), (1, 200), (1, 192), (1, 160)
 pub(crate) const RADIANCE: (u8, u32) = (1, 16);
 /// Where the light the air scatters is.
 pub(crate) const AIR: (u8, u32) = (1, 32);
+/// Where the see-through things' light is: a volume of its first harmonics.
+pub(crate) const ALPHA_AIR: (u8, u32) = (1, 24);
+/// What the title multiplies a light by to keep it as its first harmonic
+/// (2 * sqrt(pi)): the limit on that volume is of the same scale.
+const FIRST_HARMONIC: f32 = 3.544_907_7;
 /// Where the miss program writes the reflected light (R11G11B10, half the
 /// picture's size) and where it reads the depth it is given (a 32-bit depth
 /// of the picture's size).
@@ -285,7 +297,7 @@ pub(crate) fn on(role: Role) -> bool {
 /// `LARP_AMBIENT_LIVE=<file>` (larp port): the file is read again whenever it
 /// changes (a thread of ours looks every half second), its `key=value` lines
 /// setting the stand-in while the title runs: `ambient` (as `LARP_AMBIENT`;
-/// `0`: off), `once`, `chroma` (`1`: on), `air`, `specular`, `hue`, `self`,
+/// `0`: off), `once`, `chroma` (`1`: on), `air`, `alpha_air`, `specular`, `hue`, `self`,
 /// `calm`, `knee`, `least`, `most`, `night`, `scene`, `shape`, `gloss`, `whole` (as their variables). For trying
 /// settings without a restart.
 /// The trimmed value of an explicit `skip=` line in `ambient-live.txt`, if present.
@@ -342,6 +354,7 @@ fn watch_live() {
                                 }
                                 "once" => set_once_live(value == "1"),
                                 "air" => set_air_live(value),
+                                "alpha_air" => set_alpha_air_live(value),
                                 "specular" => set_specular_live(value),
                                 "chroma" => set_chroma_scrub_live(value == "1"),
                                 "whole" => set_whole_live(value != "0"),
@@ -647,6 +660,28 @@ pub(crate) fn set_air_live(spec: &str) {
     let val = parse_air(spec);
     air_cell().store(val.to_bits(), AtomicOrdering::Relaxed);
     tracing::info!(val, "ambient fog cap: updated live from F1 menu");
+}
+
+fn alpha_air_cell() -> &'static AtomicU32 {
+    static SET: OnceLock<AtomicU32> = OnceLock::new();
+    SET.get_or_init(|| AtomicU32::new(parse_air(&std::env::var("LARP_AMBIENT_ALPHA_AIR").unwrap_or_default()).to_bits()))
+}
+
+/// The most light see-through things take, as a multiple of the light around
+/// (`LARP_AMBIENT_ALPHA_AIR=<multiple>`; unset or 0: what the title has).
+fn alpha_air() -> f32 {
+    f32::from_bits(alpha_air_cell().load(AtomicOrdering::Relaxed))
+}
+
+/// Whether that limit is asked for, as [`air_on`].
+pub(crate) fn alpha_air_on() -> bool {
+    alpha_air() > 0.0
+}
+
+pub(crate) fn set_alpha_air_live(spec: &str) {
+    let val = parse_air(spec);
+    alpha_air_cell().store(val.to_bits(), AtomicOrdering::Relaxed);
+    tracing::info!(val, "ambient limit on see-through things' light: updated live");
 }
 
 fn chroma_scrub_cell() -> &'static AtomicBool {
@@ -1393,8 +1428,12 @@ void gather(uint3 at : SV_DispatchThreadID, uint li : SV_GroupIndex) {
 }
 #endif
 
-#ifdef AIR
+#if defined(AIR) || defined(AIR4)
+#ifdef AIR4
+RWTexture3D<float4> scattered : register(u0);
+#else
 RWTexture3D<float3> scattered : register(u0);
+#endif
 // No more than a multiple of the light around: of the room as the last
 // seconds showed it, and of the surface seen in this direction (towards a
 // window the air outside may be as bright as the sky is).
@@ -1409,9 +1448,15 @@ void clear_air(uint3 at : SV_DispatchThreadID) {
     float3 seen_there = float3(points[at0].w, points[at0 + 1].w, points[at0 + 2].w);
     float far = float(at.z) / float(d);
     float cap = air * lerp(dot(cells[CELLS].rgb, LUMA), dot(seen_there, LUMA), far);
+#ifdef AIR4
+    float4 all = scattered[at];
+    float has = dot(all.rgb, LUMA);
+    if (has > cap) scattered[at] = float4(all.rgb * (cap / has), all.a);
+#else
     float3 c = scattered[at];
     float has = dot(c, LUMA);
     if (has > cap) scattered[at] = c * (cap / has);
+#endif
 }
 #endif
 
@@ -1883,6 +1928,8 @@ struct Pass {
     gather: ID3D12PipelineState,
     raise: ID3D12PipelineState,
     air: ID3D12PipelineState,
+    /// The same for a volume with a fourth channel, which it leaves alone.
+    air4: ID3D12PipelineState,
     reflect: ID3D12PipelineState,
     /// `None`: it did not compile (the others stand all the same).
     bound: Option<ID3D12PipelineState>,
@@ -1934,6 +1981,7 @@ fn make(device: &ID3D12Device, buffer: impl Fn(u64) -> Option<ID3D12Resource>) -
     let gather = pipeline("GATHER", s!("gather"))?;
     let raise = pipeline("RAISE", s!("raise"))?;
     let air = pipeline("AIR", s!("clear_air"))?;
+    let air4 = pipeline("AIR4", s!("clear_air"))?;
     let reflect = pipeline("REFLECT", s!("reflect_light"))?;
     let bound = pipeline("BOUND", s!("bound_light"))
         .inspect_err(|e| tracing::warn!(error = %e, "no stand-in for reflections without the scene's depth"))
@@ -1961,6 +2009,7 @@ fn make(device: &ID3D12Device, buffer: impl Fn(u64) -> Option<ID3D12Resource>) -
         gather,
         raise,
         air,
+        air4,
         reflect,
         bound,
         neutral,
@@ -2484,6 +2533,8 @@ fn bound_asked() -> bool {
 pub(crate) struct Views {
     /// The image the title's program just wrote.
     pub(crate) image: D3D12_GPU_DESCRIPTOR_HANDLE,
+    /// Whether the image has a fourth channel, for [`Role::AlphaAir`].
+    pub(crate) four: bool,
     /// The scene's depth, for [`Role::Resolve`].
     pub(crate) depth: D3D12_GPU_DESCRIPTOR_HANDLE,
     /// The size of the image, and how many slices it has.
@@ -2754,7 +2805,8 @@ pub(crate) fn gloss_after(list: &HostList, images: &[(D3D12_GPU_DESCRIPTOR_HANDL
 /// if it recorded nothing.
 pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
     use std::sync::atomic::Ordering;
-    if exp_ambient_clean() && is_small_secondary_viewport(views.size) {
+    // The see-through things' volume is small in the main picture too.
+    if role != Role::AlphaAir && exp_ambient_clean() && is_small_secondary_viewport(views.size) {
         return false;
     }
     let Some(pass) = pass() else {
@@ -2780,7 +2832,7 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
         }
         return false;
     }
-    if role == Role::Air && (constant > 0.0 || air() == 0.0) {
+    if (role == Role::Air && (constant > 0.0 || !air_on())) || (role == Role::AlphaAir && (constant > 0.0 || !alpha_air_on())) {
         return false;
     }
     static SAID: Mutex<u32> = Mutex::new(0);
@@ -2804,7 +2856,7 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
     words[7] = views.depth_size[1];
     words[8] = 0.04f32.to_bits();
     words[MOST] = most.to_bits();
-    words[10] = air().to_bits();
+    words[10] = if role == Role::AlphaAir { alpha_air() * FIRST_HARMONIC } else { air() }.to_bits();
     words[11] = if once() { 1.0f32 } else { 0.0 }.to_bits();
     words[12] = raise_flags(chroma_scrub(), whole_cell().load(AtomicOrdering::Relaxed));
     words[LEAST] = least.to_bits();
@@ -2818,6 +2870,7 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
     let part = match role {
         Role::Radiance => "layer: indirect light, what the picture sends out",
         Role::Air => "layer: indirect light, the air",
+        Role::AlphaAir => "layer: indirect light, see-through things",
         Role::Miss => "layer: indirect light, reflections",
         Role::Resolve => "layer: indirect light, the gather",
     };
@@ -2845,7 +2898,12 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
                 run(&pass.mean, 1, 1, 1);
                 KEPT.store(true, Ordering::Relaxed);
             }
-            Role::Air => run(&pass.air, views.size[0].div_ceil(8), views.size[1].div_ceil(8), views.slices.div_ceil(2)),
+            Role::Air | Role::AlphaAir => run(
+                if views.four { &pass.air4 } else { &pass.air },
+                views.size[0].div_ceil(8),
+                views.size[1].div_ceil(8),
+                views.slices.div_ceil(2),
+            ),
             Role::Resolve => {
                 if constant == 0.0 {
                     run(&pass.place, 8, 9, 1);
@@ -2892,6 +2950,13 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn see_through_things_have_a_role_of_their_own() {
+        assert_eq!(role(b"\0CS_SpatialFilterAlpha\0"), Some(Role::AlphaAir));
+        assert_eq!(role(b"\0CS_AccumulateLocalLightInscatteringVolume\0"), Some(Role::Air));
+        assert!((FIRST_HARMONIC - 2.0 * std::f32::consts::PI.sqrt()).abs() < 1e-6);
+    }
+
     /// Every pass of [`SOURCE`] and the fixed neutral pass compile with the
     /// system's compiler, as `make` and `make_neutral` ask for them.
     #[test]
@@ -2903,6 +2968,7 @@ mod tests {
             ("GATHER", s!("gather")),
             ("RAISE", s!("raise")),
             ("AIR", s!("clear_air")),
+            ("AIR4", s!("clear_air")),
             ("REFLECT", s!("reflect_light")),
             ("BOUND", s!("bound_light")),
             ("NEUTRAL", s!("neutral_scene")),

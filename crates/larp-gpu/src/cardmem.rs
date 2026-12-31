@@ -764,8 +764,11 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         compacted_from_mb = mb(rt.compacted_from),
         compacted_to_mb = mb(rt.compacted_to),
         compactions_abandoned = rt.compactions_abandoned,
+        // What Windows moved to ordinary memory, which `used` still counts.
+        moved_out_mb = mb(crate::strayed::bytes()),
         "card memory summary"
     );
+    crate::strayed::begin();
     // LARP_LOG_STREAM_PRESSURE=1 adds placement counters to the regular
     // pressure diagnostics without changing the pressure policy.
     #[cfg(feature = "diagnostics")]

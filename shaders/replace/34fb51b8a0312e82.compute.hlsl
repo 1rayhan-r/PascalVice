@@ -134,12 +134,33 @@ uint pack_rgb9e5(float3 rgb)
 
 float3 tonemap_fwd(float3 c, float s)
 {
-    return c / mad(s, dot(c, LUMA_WEIGHTS), 1.0f);
+    float invD = 1.0f / max(mad(s, dot(c, LUMA_WEIGHTS), 1.0f), 1e-4f);
+    return c * invD;
 }
 
 float3 tonemap_inv(float3 c, float s)
 {
-    return c / mad(-dot(c, LUMA_WEIGHTS), s, 1.0f);
+    float invD = 1.0f / max(mad(-dot(c, LUMA_WEIGHTS), s, 1.0f), 1e-4f);
+    return c * invD;
+}
+
+// NaN/Inf guards (ported from recompdev/tequila 87203799): history written here
+// feeds back every frame, so one non-finite texel would persist in GI/bloom.
+float3 finite_or(float3 v, float3 fallback)
+{
+    bool ok = all(isfinite(v));
+    return ok ? v : fallback;
+}
+
+float3 finite_radiance_max(float3 c, float upper)
+{
+    bool ok = all(isfinite(c));
+    return select(ok, min(max(c, 0.0f), upper), 0.0f);
+}
+
+float3 finite_radiance(float3 c)
+{
+    return finite_radiance_max(c, 65504.0f);
 }
 
 float3 weighted_gather_rgb(float4 w, float4 gR, float4 gG, float4 gB)
@@ -221,7 +242,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
     float3 normRGB   = gbufNormTex.Load(int3(pix, 0)).xyz;
     uint   roughWord = asuint(gbufRoughTex.Load(int3(pix, 0)).x);
     uint   matFlags  = asuint(gbufMatTex.Load(int3(pix, 0)).y);
-    float3 curDiff   = curDiffTex.Load(int3(pix, 0)).xyz * expCur.x;
+    float3 curDiff   = finite_or(curDiffTex.Load(int3(pix, 0)).xyz * expCur.x, 0.0f);
     float2 mv        = mvTex.SampleLevel(s0, uv, 0.0f).xy;
 
     float4 cam8    = asfloat(camBuf.Load4(camBias + 8u));
@@ -416,20 +437,29 @@ void main(uint3 dtid : SV_DispatchThreadID)
             float roughMod4 = select(isMat1Or2 & (cbMain400.x > 0.0f), mad(cbMain400.y, 1.0f - rough4, rough4), rough4);
 
             specHistFactor = specHistScale * roughMod4;
-            effHistCount = min((int)max(1.0f, 16.0f * conf * specHistFactor), histCount);
+            // Far trees and water flicker at dusk (ported from recompdev/tequila 87203799):
+            // rough4 carries the final gather's probe stability (0..15). Far away, one step
+            // of probe jitter lands on another tree or stretch of water and cuts the history
+            // to one frame, again and again. Where a pixel covers more than 5 cm (all of it
+            // from 13 cm), matte surfaces keep their history through that false alarm. The
+            // tests of depth, normal and surface class above are unchanged.
+            float pixelMetres = linearZ * (2.0f * screenParams.z) * length(float3(cam8.z, cam24.y, cam40.x));
+            float farAway = select(isMat1Or2, 0.0f, saturate((pixelMetres - 0.05f) * 12.5f));
+            float histKeep = (16.0f * conf) * lerp(specHistFactor, specHistScale, farAway);
+            effHistCount = min((int)max(1.0f, histKeep), histCount);
             int clampedHist = min(select(isMat1Or2, maxHistB, maxHistA), effHistCount);
             blendFactor = 1.0f - (1.0f / (float)clampedHist);
 
             // Perceptually compressed HDR temporal blend for diffuse GI.
             float3 prevComp = select(prevDiff > 1.0f, sqrt(prevDiff), prevDiff);
             float3 curComp  = select(curDiff  > 1.0f, sqrt(curDiff),  curDiff);
-            float3 blended  = lerp(curComp, prevComp, blendFactor);
+            float3 blended  = lerp(curComp, finite_or(prevComp, curComp), blendFactor);
             diffOut = select(blended > 1.0f, blended * blended, blended);
         }
     }
 
     // 6. Store diffuse GI, signed linear depth, octahedral normal, and packed history metadata.
-    float3 diffFinal = diffOut * expCur.y;
+    float3 diffFinal = finite_radiance_max(diffOut * expCur.y, (packFlag != 0u) ? 65408.0f : 65504.0f);
     uint giFlags = asuint(giFlagsTex.Load(int3(pix, 0)).y);
     bool hasSpec  = ((giFlags >> 2u) & 1u) != 0u;
     bool hasTrans = (giFlags & 8u) != 0u;
@@ -475,7 +505,9 @@ void main(uint3 dtid : SV_DispatchThreadID)
                 mad(pr0.x, prevNdc.x, mad(pr0.y, prevNdc.y, pr0.z)),
                 mad(pr1.x, prevNdc.x, mad(pr1.y, prevNdc.y, pr1.z)),
                 mad(pr2.x, prevNdc.x, mad(pr2.y, prevNdc.y, pr2.z)));
-            float3 prevDir = normalize(prevRay * negMaxPrevDepth);
+            float3 prevV   = prevRay * negMaxPrevDepth;
+            float  prevL2  = dot(prevV, prevV);
+            float3 prevDir = select(prevL2 > 1e-12f, prevV * rsqrt(max(prevL2, 1e-12f)), 0.0f);
             float3 curDir  = normalize(pos);
             viewAlign = saturate((-dot(curDir, prevDir) - 0.995000005f) * 200.000198f);
         }
@@ -484,7 +516,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
     // 7. Specular GI temporal accumulation.
     if (hasSpec)
     {
-        float3 curSpec = curSpecTex.Load(int3(pix, 0)).xyz * expCur.x;
+        float3 curSpec = finite_or(curSpecTex.Load(int3(pix, 0)).xyz * expCur.x, 0.0f);
         float3 tmSpec  = tonemap_fwd(curSpec, tonemapScale);
 
         if (blendFactor > 0.0f)
@@ -493,11 +525,11 @@ void main(uint3 dtid : SV_DispatchThreadID)
             float4 gSpecG = prevSpecTex.GatherGreen(s1, gatherUV);
             float4 gSpecB = prevSpecTex.GatherBlue(s1, gatherUV);
             float3 prevSpec = weighted_gather_rgb(reprojW, gSpecR, gSpecG, gSpecB) * prevExp;
-            float3 tmPrevSpec = tonemap_fwd(prevSpec, tonemapScale);
+            float3 tmPrevSpec = finite_or(tonemap_fwd(prevSpec, tonemapScale), tmSpec);
             tmSpec = lerp(tmSpec, tmPrevSpec, (blendFactor * specHistFactor) * viewAlign);
         }
 
-        float3 specFinal = tonemap_inv(tmSpec, tonemapScale) * expCur.y;
+        float3 specFinal = finite_radiance(tonemap_inv(tmSpec, tonemapScale) * expCur.y);
 
         if (packSpecFlag != 0u)
         {
@@ -518,7 +550,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
     float3 transFinal = 0.0f;
     if (hasTrans)
     {
-        float3 transVal = curTransTex.Load(int3(pix, 0)).xyz * expCur.x;
+        float3 transVal = finite_or(curTransTex.Load(int3(pix, 0)).xyz * expCur.x, 0.0f);
 
         if (blendFactor > 0.0f)
         {
@@ -533,14 +565,14 @@ void main(uint3 dtid : SV_DispatchThreadID)
                 if (any(prevTransRaw > 0.0f))
                 {
                     float3 tmTrans     = tonemap_fwd(transVal, tonemapScale);
-                    float3 tmPrevTrans = tonemap_fwd(prevTransRaw * prevExp, tonemapScale);
+                    float3 tmPrevTrans = finite_or(tonemap_fwd(prevTransRaw * prevExp, tonemapScale), tmTrans);
                     tmTrans = lerp(tmTrans, tmPrevTrans, (blendFactor * specHistFactor) * viewAlign);
                     transVal = tonemap_inv(tmTrans, tonemapScale);
                 }
             }
         }
 
-        transFinal = transVal * expCur.y;
+        transFinal = finite_radiance_max(transVal * expCur.y, (packSpecFlag != 0u) ? 65408.0f : 65504.0f);
     }
 
     if (packSpecFlag != 0u)

@@ -1,16 +1,17 @@
 //! The window: the questions, a line that explains them, and Play, in
-//! PascalVODKA's colours (chea.to's navy and royal blue).
+//! PascalVice's violet and orchid sunset colours.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
-    COLORREF, ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+    COLORREF, CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT,
+    WPARAM,
 };
 use windows_sys::Win32::Graphics::Dwm::{
     DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -43,19 +44,25 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::{PCWSTR, w};
 
 use crate::art;
-use crate::choices::{Choices, QUESTIONS, Size, extras, shape, sizes};
+use crate::choices::{Choices, GUARDED, HANG_GUARD, QUESTIONS, Size, extras, shape, sizes};
 use crate::engine::{self, Folders};
 use crate::start::{End, News, Start, obstacle};
 use crate::system::{self, Together, say, wide};
+use crate::update::{self, Offer};
 
-const CLASS: PCWSTR = w!("PascalVODKA");
-const NAME: &str = "PascalVODKA";
+const CLASS: PCWSTR = w!("PascalVice");
+const NAME: &str = "PascalVice";
 const BY: &str = "by chea.to / Ausbloke";
 const PAGE: &str = "https://chea.to";
+/// Asked after the card stopped, where the hang workaround is not on.
+const GUARD: &str = "Turn on \"Hang workaround\" for the next start?\n\nIt has kept this crash away for two players so far, \
+but it is not a proven fix. It costs about 16% of the frame rate. You can turn it off again in this window.";
 const NEWS: u32 = WM_APP + 1;
 const END: u32 = WM_APP + 2;
 /// The search for the game's folder has ended.
 const FOUND: u32 = WM_APP + 3;
+const UPDATE_CHECKED: u32 = WM_APP + 4;
+const UPDATE_INSTALLED: u32 = WM_APP + 5;
 const SS_NOPREFIX: u32 = 0x80;
 const SS_CENTERIMAGE: u32 = 0x200;
 const DM_GETDEFID: u32 = WM_USER;
@@ -65,11 +72,11 @@ const TICK: usize = 1;
 
 // Places and sizes for a screen at 100 %.
 const WIDTH: i32 = 468;
-const HEIGHT: i32 = 830;
+const HEIGHT: i32 = 834;
 const HEAD: i32 = 128;
 const EDGE: i32 = 24;
 const ANSWER: i32 = 158;
-const ROW: i32 = 36;
+const ROW: i32 = 34;
 const LINE: i32 = 26;
 const BUTTON: i32 = 44;
 /// How far the light around Play reaches.
@@ -80,6 +87,7 @@ const PLAY: usize = IDOK as usize;
 const LEAVE: usize = IDCANCEL as usize;
 const BROWSE: usize = 100;
 const FOLDER: usize = 101;
+const UPDATE: usize = 102;
 /// The resolutions; the lists of [`QUESTIONS`] follow.
 const LISTS: usize = 200;
 
@@ -105,6 +113,11 @@ struct Window {
     lists: [HWND; 1 + QUESTIONS.len()],
     hint: HWND,
     play: HWND,
+    update: HWND,
+    update_checking: Cell<bool>,
+    update_installing: Cell<bool>,
+    update_offer: RefCell<Option<Offer>>,
+    relaunch: RefCell<Option<PathBuf>>,
     at: Arc<Folders>,
     card: String,
     sizes: Vec<Size>,
@@ -140,12 +153,18 @@ struct Window {
 
 /// Opens the window and stays until it is closed.
 pub fn open() {
-    // SAFETY: the mutex is never let go of on purpose: it ends with the process.
-    let second = unsafe {
-        CreateMutexW(null(), 0, w!(r"Local\BudgetVice"));
-        GetLastError() == ERROR_ALREADY_EXISTS
+    // Keep the legacy mutex name to prevent simultaneous game launches
+    // even if an older launcher is installed beside PascalVice.
+    let (mutex, second) = unsafe {
+        let handle = CreateMutexW(null(), 0, w!(r"Local\BudgetVice"));
+        (handle, GetLastError() == ERROR_ALREADY_EXISTS)
     };
+    if mutex.is_null() {
+        say(null_mut(), "Could not reserve the launcher instance.", MB_ICONERROR);
+        return;
+    }
     if second {
+        unsafe { CloseHandle(mutex) };
         return show_the_first();
     }
     let root = std::env::current_exe()
@@ -169,12 +188,29 @@ pub fn open() {
             }
         }
     }
+    let relaunch = window.relaunch.take();
+    unsafe { CloseHandle(mutex) };
+    if let Some(target) = relaunch {
+        if let Err(error) = std::process::Command::new(&target)
+            .current_dir(target.parent().expect("installed launcher has a folder"))
+            .spawn()
+        {
+            say(
+                null_mut(),
+                &format!("The update is installed, but could not open automatically:\n{}\n\n{error}", target.display()),
+                MB_ICONWARNING,
+            );
+        }
+    }
 }
 
 fn show_the_first() {
     // SAFETY: plain calls on a window that may be gone by then.
     unsafe {
-        let first = FindWindowW(CLASS, null());
+        let mut first = FindWindowW(CLASS, null());
+        if first.is_null() {
+            first = FindWindowW(w!("PascalVODKA"), null());
+        }
         if !first.is_null() && IsWindowVisible(first) != 0 {
             ShowWindow(first, SW_RESTORE);
             SetForegroundWindow(first);
@@ -282,6 +318,7 @@ impl Window {
             let mut choices = suggested.with(&at.answered());
             choices.refresh = refresh;
             choices.intel = card.to_ascii_lowercase().contains("intel");
+            choices = at.followed(choices);
             let pc = [
                 Some(if card.is_empty() { "Graphics card not found".to_owned() } else { card.clone() }),
                 memory.map(|gib| format!("{gib:.0} GB")),
@@ -340,6 +377,13 @@ impl Window {
                 PLAY,
             );
             SetWindowSubclass(play, Some(control_procedure), 1, 0);
+            let update = control(
+                w!("BUTTON"),
+                "Check for updates",
+                BS_OWNERDRAW as u32 | WS_TABSTOP,
+                UPDATE,
+            );
+            SetWindowSubclass(update, Some(control_procedure), 1, 0);
             let hint = control(w!("STATIC"), "", SS_NOPREFIX, 0);
 
             let window = Box::new(Self {
@@ -350,6 +394,11 @@ impl Window {
                 lists,
                 hint,
                 play,
+                update,
+                update_checking: Cell::new(false),
+                update_installing: Cell::new(false),
+                update_offer: RefCell::new(None),
+                relaunch: RefCell::new(None),
                 at: Arc::new(at),
                 card,
                 sizes: offered,
@@ -398,12 +447,15 @@ impl Window {
                 });
             }
         }
+        if !self.at.root.join(update::DISABLE_STARTUP_CHECK).exists() {
+            self.check_update(false);
+        }
     }
 
     /// The search for the game's folder has ended.
     fn found(&self, folder: Option<std::path::PathBuf>) {
         self.looking.set(false);
-        if self.state.get() != State::Ready {
+        if self.state.get() != State::Ready || self.update_installing.get() {
             return;
         }
         let mut text = [0u16; 2048];
@@ -507,7 +559,7 @@ impl Window {
     }
 
     fn play_place(&self) -> RECT {
-        self.rect(EDGE, HEIGHT - 20 - BUTTON, WIDTH - 2 * EDGE, BUTTON)
+        self.rect(EDGE, HEIGHT - 20 - BUTTON, WIDTH - 2 * EDGE - 159, BUTTON)
     }
 
     fn glow_place(&self) -> RECT {
@@ -582,7 +634,8 @@ impl Window {
             }
             let below = Self::row(self.labels.len());
             put(self.hint, EDGE, below + 2, WIDTH - 2 * EDGE, 58);
-            put(self.play, EDGE, HEIGHT - 20 - BUTTON, WIDTH - 2 * EDGE, BUTTON);
+            put(self.play, EDGE, HEIGHT - 20 - BUTTON, WIDTH - 2 * EDGE - 159, BUTTON);
+            put(self.update, WIDTH - EDGE - 148, HEIGHT - 20 - BUTTON, 148, BUTTON);
             for (i, font) in old.into_iter().enumerate() {
                 if !font.is_null() && old[..i].iter().all(|&f| f != font) {
                     DeleteObject(font);
@@ -626,7 +679,11 @@ impl Window {
     }
 
     fn command(&self, id: usize, what: u32) {
+        if self.update_installing.get() {
+            return;
+        }
         match (id, what) {
+            (UPDATE, BN_CLICKED) if self.state.get() == State::Ready => self.choose_update(),
             (BROWSE, BN_CLICKED) => {
                 self.browse();
             }
@@ -653,6 +710,119 @@ impl Window {
                 _ => self.stop(),
             },
             _ => {}
+        }
+    }
+
+    fn update_button(&self) {
+        let offer = self.update_offer.borrow();
+        let label = if self.update_installing.get() {
+            "Installing update…".into()
+        } else if self.update_checking.get() {
+            "Checking…".into()
+        } else if let Some(offer) = offer.as_ref() {
+            format!("Update to {}", offer.version)
+        } else {
+            "Check for updates".into()
+        };
+        // Update-state changes and painting are confined to the UI thread.
+        unsafe {
+            SetWindowTextW(self.update, wide(label).as_ptr());
+            EnableWindow(
+                self.update,
+                i32::from(self.state.get() == State::Ready
+                    && !self.update_checking.get()
+                    && !self.update_installing.get()),
+            );
+            InvalidateRect(self.update, null(), 0);
+        }
+    }
+
+    fn check_update(&self, manual: bool) {
+        if self.update_checking.replace(true) {
+            return;
+        }
+        self.update_button();
+        let window = self.handle as isize;
+        std::thread::spawn(move || send(window as HWND, UPDATE_CHECKED, (manual, update::check())));
+    }
+
+    fn update_checked(&self, manual: bool, result: std::io::Result<Option<Offer>>) {
+        self.update_checking.set(false);
+        match result {
+            Ok(offer) => {
+                let available = offer.is_some();
+                self.update_offer.replace(offer);
+                self.update_button();
+                if manual && self.state.get() == State::Ready {
+                    if available {
+                        self.choose_update();
+                    } else {
+                        self.explain("This launcher is up to date.");
+                    }
+                }
+            }
+            Err(error) => {
+                self.update_button();
+                if manual && self.state.get() == State::Ready
+                    && say(self.handle, &format!("Could not check for updates.\n\n{error}\n\nOpen GitHub Releases?"),
+                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2)
+                {
+                    system::open(update::RELEASES);
+                }
+            }
+        }
+    }
+
+    fn choose_update(&self) {
+        let Some(offer) = self.update_offer.borrow().clone() else {
+            self.check_update(true);
+            return;
+        };
+        if !say(
+            self.handle,
+            &format!("Install PascalVice {} ({:.1} MiB) in a new folder beside this one?\n\nYour local saves and settings will be copied, and the prepared shaders too if the drive has room. This version will stay installed. The new launcher will open when ready.",
+                offer.version, offer.bytes as f64 / 1_048_576.0),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+        ) {
+            return;
+        }
+        if let Err(error) = self.save() {
+            say(self.handle, &format!("Could not save your current settings:\n{error}"), MB_ICONERROR);
+            return;
+        }
+        self.installing_update(true);
+        self.explain("Downloading and verifying the official GitHub release, then copying your saves and prepared shaders. The copy can take a while.");
+        let window = self.handle as isize;
+        let folders = self.at.clone();
+        std::thread::spawn(move || send(window as HWND, UPDATE_INSTALLED, update::install(&folders, &offer)));
+    }
+
+    fn installing_update(&self, installing: bool) {
+        self.update_installing.set(installing);
+        self.update_button();
+        // No game launch or settings edits while the update copies local state.
+        unsafe {
+            for &control in self.lists.iter().chain([&self.folder, &self.browse, &self.play]) {
+                EnableWindow(control, i32::from(!installing));
+            }
+            InvalidateRect(self.play, null(), 0);
+        }
+    }
+
+    fn update_installed(&self, result: std::io::Result<PathBuf>) {
+        self.installing_update(false);
+        match result {
+            Ok(exe) => {
+                self.relaunch.replace(Some(exe));
+                self.close();
+            }
+            Err(error) => {
+                self.explain("Update not installed. This copy is still available.");
+                if say(self.handle, &format!("{error}\n\nOpen GitHub Releases to update manually?"),
+                    MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) {
+                    system::open(update::RELEASES);
+                }
+            }
         }
     }
 
@@ -705,7 +875,7 @@ impl Window {
         }
         if let Err(error) = self.at.make(&choices).and_then(|()| self.save()) {
             let text = format!(
-                "PascalVODKA cannot write to its own folder:\n{}\n\n{error}\n\nMove it to a folder of yours, such as \
+                "PascalVice cannot write to its own folder:\n{}\n\n{error}\n\nMove it to a folder of yours, such as \
                  C:\\Games.",
                 self.at.root.display()
             );
@@ -752,6 +922,7 @@ impl Window {
         self.state
             .set(if busy { State::Busy } else { State::Ready });
         self.turned.set(Some(Instant::now()));
+        self.update_button();
         // SAFETY: calls on our own windows from their thread.
         unsafe {
             SetWindowTextW(self.play, if busy { w!("Stop") } else { w!("Play") });
@@ -809,13 +980,14 @@ impl Window {
             ShowWindow(self.handle, SW_SHOW);
             SetForegroundWindow(self.handle);
         }
+        let stopped = matches!(end, End::CardStopped(_));
         match end {
             End::Quit => {}
             End::Stopped => self.explain("Stopped. The shaders prepared so far are kept."),
             End::Failed(text, false) => {
                 say(self.handle, &text, MB_ICONERROR);
             }
-            End::Failed(text, true) => {
+            End::Failed(text, true) | End::CardStopped(text) => {
                 let text =
                     format!("{text}\n\nThe files in the folder logs may tell more. Open it?");
                 if say(self.handle, &text, MB_YESNO | MB_ICONERROR) {
@@ -823,9 +995,19 @@ impl Window {
                 }
             }
         }
+        if stopped && say(self.handle, GUARD, MB_YESNO | MB_ICONQUESTION) {
+            choose(self.lists[1 + HANG_GUARD], GUARDED);
+            if self.save().is_ok() {
+                self.explain("Hang workaround is on from the next start. Its row turns it off again.");
+            }
+        }
     }
 
     fn close(&self) {
+        if self.update_installing.get() {
+            self.explain("Please wait for the update to finish. The previous install is kept.");
+            return;
+        }
         if self.state.get() == State::Busy {
             self.leave.set(true);
             return self.stop();
@@ -914,7 +1096,7 @@ impl Window {
             picture(to, around.left, around.top, gw, gh, &pixels);
             // What this is, under Play.
             let about = concat!(
-                "PascalVODKA  ·  for GTX 10 cards  ·  v",
+                "PascalVice  ·  for GTX 10 cards  ·  v",
                 env!("CARGO_PKG_VERSION")
             );
             let under = self.rect(EDGE, HEIGHT - 19, WIDTH - 2 * EDGE, 17);
@@ -1089,7 +1271,7 @@ impl Window {
         let enabled = !has(ODS_DISABLED);
         let edge = if has(ODS_FOCUS) {
             art::ROYAL
-        } else if self.hot.get() == self.browse && enabled {
+        } else if self.hot.get() == item.hwndItem && enabled {
             art::EDGE_HOT
         } else {
             art::EDGE
@@ -1107,7 +1289,10 @@ impl Window {
         // SAFETY: drawing on what the button gave us.
         unsafe {
             picture(item.hDC, 0, 0, w, h, &face);
-            write(item.hDC, self.fonts.get()[0], "Browse…", place, DT_CENTER, colour);
+            let mut label = [0; 80];
+            let len = GetWindowTextW(item.hwndItem, label.as_mut_ptr(), label.len() as i32);
+            let label = String::from_utf16_lossy(&label[..len.max(0) as usize]);
+            write(item.hDC, self.fonts.get()[0], &label, place, DT_CENTER, colour);
         }
     }
 
@@ -1469,6 +1654,14 @@ unsafe extern "system" fn procedure(
         END => window.ended(*unsafe { Box::from_raw(lparam as *mut End) }),
         // SAFETY: as above.
         FOUND => window.found(*unsafe { Box::from_raw(lparam as *mut Option<std::path::PathBuf>) }),
+        UPDATE_CHECKED => {
+            let (manual, result) =
+                *unsafe { Box::from_raw(lparam as *mut (bool, std::io::Result<Option<Offer>>)) };
+            window.update_checked(manual, result);
+        }
+        UPDATE_INSTALLED => {
+            window.update_installed(*unsafe { Box::from_raw(lparam as *mut std::io::Result<PathBuf>) });
+        }
         WM_CLOSE => window.close(),
         // SAFETY: ends the loop in `open`.
         WM_DESTROY => unsafe { PostQuitMessage(0) },

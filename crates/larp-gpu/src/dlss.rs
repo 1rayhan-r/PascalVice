@@ -483,6 +483,17 @@ pub fn answers() -> bool {
     NOT_USED.get().is_none() && upscaler_of(taken()) != OWN
 }
 
+/// The size [`render_size`] last gave the title: the width in the high half,
+/// the height in the low. 0 before the first.
+static GIVEN: AtomicU64 = AtomicU64::new(0);
+
+/// For the settings menu: the width and height the title renders at before
+/// they are upscaled. `None` while the title's own upscaler answers.
+pub fn renders_at() -> Option<(u32, u32)> {
+    let given = GIVEN.load(Relaxed);
+    (given != 0 && answers()).then_some(((given >> 32) as u32, given as u32))
+}
+
 /// Ask the title for the active image size before it builds its render targets.
 /// NGX receives the actual dispatch rectangle, independent of context capacity.
 pub fn render_size(width: i32, height: i32) -> (i32, i32) {
@@ -527,6 +538,7 @@ pub fn render_size(width: i32, height: i32) -> (i32, i32) {
     {
         crate::mip_bias::set_scale(Some(scale));
     }
+    GIVEN.store(u64::from(render.0 as u32) << 32 | u64::from(render.1 as u32), Relaxed);
     render
 }
 

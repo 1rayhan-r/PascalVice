@@ -16,7 +16,11 @@ From the repo root on Windows, run `Build.cmd` (it pauses before exiting), or in
 powershell -NoProfile -File .\scripts\build.ps1
 ```
 
-It recreates `dist\BudgetVice\` and writes `dist\PascalVODKA-<version>.zip`. Don't keep saves or settings in this generated directory. When testing on real hardware with permission, copy the output to a separate test folder first. `-NoAvx2Engine` is for a fast developer build only and omits the secondary engine. A source build generates its replacement shaders locally; the 0.9.22 release used a separately staged shader set (see [credits](../CREDITS.md)). Don't assume a local ZIP is identical to the published `.7z`.
+It recreates `dist\PascalVice\` and writes `dist\PascalVice-<version>.zip` plus `.zip.sha256`. Don't keep saves or settings in this generated directory. When testing on real hardware with permission, copy the output to a separate test folder first. `-NoAvx2Engine` is for a fast developer build only and omits the secondary engine. A source build generates its replacement shaders locally; the 0.9.22 release used a separately staged shader set (see [credits](../CREDITS.md)). Don't assume a local ZIP is identical to the published v0.9.22 `.7z`.
+
+### Release format for launcher updates
+
+Publish the tested, complete `PascalVice-<version>.zip` as an uploaded binary asset on a stable GitHub release tagged `v<version>` (three numeric components). It must have one top-level `PascalVice/` folder and include `PascalVice.exe`, `engine/`, and the bundled tools and notices. Use the build script's ZIP and attach the checksum for manual users. The updater checks the asset digest returned by GitHub; source archives, prereleases, old PascalVODKA packages and files without a GitHub digest are not update candidates.
 
 ## Source map
 
@@ -41,3 +45,14 @@ cargo test --locked -p larp-gpu --lib -- --test-threads=1
 ```
 
 These are examples, not a claim that every command passes on every host or commit. Use tests for the crate you changed. Report any missing SDK/compiler, pre-existing failures, or runtime coverage you couldn't obtain. For shader changes, check compilation, cache invalidation, and selected replacement in a controlled run. For graphics and performance claims, use the [benchmark protocol](benchmarking.md).
+
+## Comparing settings inside one game session
+
+Set `LARP_LIVE_SWITCHES = <file>` in the launcher's ini. The engine rereads that file while the game runs, so two settings can be compared in the same place without a restart. Write every value out each time: removing a line does not undo it.
+
+| Line | Effect |
+| --- | --- |
+| `<name>=0` or `<name>=1` | Turns a switch from the list in `crates/larp-gpu/src/live.rs` off or on |
+| `mesh_indexed=0` or `=1` | Indexed mesh drawing, where `LARP_MESH_INDEXED` allows it |
+| `drain=<n>`, `off` or `default` | How many emulated mesh draws may be in flight. Works only if `LARP_MESH_DRAIN` was set at launch |
+| `drain=<n>@<program,program>` or `@all` | The same for the named programs only |

@@ -303,7 +303,7 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     tune_allocator();
     larp_gpu::overlay::set_version(
-        env!("VODKA_BUILD_ID").strip_prefix("pascalvodka-").unwrap_or(env!("CARGO_PKG_VERSION")),
+        env!("VODKA_BUILD_ID").strip_prefix("pascalvice-").or_else(|| env!("VODKA_BUILD_ID").strip_prefix("pascalvodka-")).unwrap_or(env!("CARGO_PKG_VERSION")),
     );
     larp_core::logging::init();
     struct LogFlushGuard;

@@ -7,7 +7,7 @@ The three title-side fixes are off by default. Two of ten short test runs
 with them on ended in the GTX 10 GPU hang (0x887A0006), too few to say
 whether they have a part in it:
 
-| Switch in PascalVODKA.ini | What it turns on |
+| Switch in PascalVice.ini (PascalVODKA.ini in 0.9.22) | What it turns on |
 | --- | --- |
 | `LARP_STEADY_AREAS = 1` | Streaming viewpoints a script names now and then stay named in between. |
 | `LARP_SPARE_JOBS = 1` | Extra jobs are lent when the title's own job pool is empty. |

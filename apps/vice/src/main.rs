@@ -15,6 +15,8 @@ mod survey;
 #[cfg(windows)]
 mod system;
 #[cfg(windows)]
+mod update;
+#[cfg(windows)]
 mod window;
 
 #[cfg(windows)]

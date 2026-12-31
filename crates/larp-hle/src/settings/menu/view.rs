@@ -149,7 +149,7 @@ fn setting(s: &State, item: Item) -> Setting {
             let tag = if let Some(text) = framegen::report(s, key).tag {
                 Some(Tag { text, warn: true })
             } else if opt.env.is_some() && !def.at_launch() {
-                Some("vice.exe".into())
+                Some("PascalVice".into())
             } else if opt.held().is_some() {
                 Some("Raw reflections".into())
             } else if waits_for_start(s, opt, saved) {
@@ -167,7 +167,7 @@ fn setting(s: &State, item: Item) -> Setting {
                 return Setting {
                     label: controls::words(id).0.into(),
                     control: Control::Fixed(value.into()),
-                    tag: Some("vice.exe".into()),
+                    tag: Some("PascalVice".into()),
                     changed: false,
                 };
             }
@@ -184,11 +184,17 @@ fn setting(s: &State, item: Item) -> Setting {
     }
 }
 
+/// For the row of the upscaler's mode: what the title renders at now.
+pub(super) fn renders_at(key: &str, size: Option<(u32, u32)>) -> Option<(String, String)> {
+    let (w, h) = size.filter(|_| key == "upscaler_mode")?;
+    Some(("Renders at".into(), format!("{w}×{h}")))
+}
+
 fn fixed_info(title: &str, about: &str, var: &str) -> Info {
     Info {
         title: title.into(),
         about: format!(
-            "{about} Fixed when the game starts: change it in vice.exe, or with a line {var} = value in vice.ini."
+            "{about} Fixed when the game starts: change it in PascalVice.exe, or with a line {var} = value in PascalVice.ini."
         ),
         ..Info::default()
     }
@@ -208,7 +214,8 @@ fn info(s: &State, item: Item) -> Info {
                 return Info { title: words.label.into(), about: words.about.into(), ..Info::default() };
             }
             if opt.env.is_some() && let Some(var) = opt.def.env {
-                let facts = framegen::facts(s, key);
+                let mut facts = framegen::facts(s, key);
+                facts.extend(renders_at(key, larp_gpu::dlss::renders_at()));
                 return Info { notice: report.notice, facts, ..fixed_info(words.label, words.about, var) };
             }
             if let Some(why) = opt.held() {
@@ -244,6 +251,9 @@ fn info(s: &State, item: Item) -> Info {
         }
     };
     facts.insert(0, ("Applies".into(), applies.into()));
+    if let Item::Option(key) = item {
+        facts.extend(renders_at(key, larp_gpu::dlss::renders_at()));
+    }
     facts.push(("Default".into(), default));
     Info { title: title.into(), notice: report.notice, about, facts, reset }
 }

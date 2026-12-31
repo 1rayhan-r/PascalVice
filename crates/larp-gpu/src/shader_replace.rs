@@ -838,7 +838,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
         return Err(format!(
             "Incompatible lighting-tile shaders: pre-v0.9.0 shaders use an 8-bit tile layout. \
              This v0.9.0+ vodka.exe uses a 9-bit wide-tile layout. Mixing them causes horizontal \
-             shadow striping and broken lighting. Unpack the whole PascalVODKA zip again. Folder {}. Affected files: {}",
+             shadow striping and broken lighting. Unpack the whole PascalVice zip again. Folder {}. Affected files: {}",
             dir.display(), legacy.join(", ")
         ));
     }
@@ -1039,7 +1039,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
         tracing::warn!(
             file = %file.path.display(),
             "shader replacement refused: {why}. \
-             Using the translation. Unpack the whole PascalVODKA zip again."
+             Using the translation. Unpack the whole PascalVice zip again."
         );
         false
     });

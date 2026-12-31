@@ -803,7 +803,7 @@ def recompile_one_pe(orig_path: Path, cache_images_dir: Path, prepared_dir: Path
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Generate AVX1 (Sandy Bridge / Ivy Bridge) translated title images for PascalVODKA legacy CPU mode.')
+    ap = argparse.ArgumentParser(description='Generate AVX1 (Sandy Bridge / Ivy Bridge) translated title images for PascalVice legacy CPU mode.')
     ap.add_argument('--game-dir', default=os.environ.get('GTA6_GAME_DIR', ''),
                     help='folder containing game_scarlett_master.exe and the Xbox title DLLs')
     ap.add_argument('--out-dir', default=os.environ.get('VODKA_IVB_OUT_DIR', ''),

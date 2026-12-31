@@ -31,13 +31,15 @@ pub enum End {
     Quit,
     /// What went wrong, and whether the log may tell more.
     Failed(String, bool),
+    /// The card stopped while the title ran without the hang workaround.
+    CardStopped(String),
 }
 
 /// The room the prepared shaders and what a first drive adds need, with some to spare.
 const ROOM: u64 = 20 << 30;
 
 const LIMIT: &str = "The NVIDIA driver allows a game only a small space for its shaders, and this game can crash when \
-it is full. PascalVODKA can raise that limit for its engine (vodka.exe). It is done once, and Windows will ask for \
+it is full. PascalVice can raise that limit for its engine (vodka.exe). It is done once, and Windows will ask for \
 administrator rights.\n\nRaise it now?";
 
 const DRIVER: &str = "The graphics card or its driver has changed since the shaders were prepared, so they have to be \
@@ -228,6 +230,9 @@ impl Start<'_> {
                 let _ = std::fs::remove_file(self.at.errors());
                 End::Quit
             }
+            code if card_stopped(code) && self.choices.unguarded() => {
+                End::CardStopped(trouble(code, true) + &because(&self.at.errors()))
+            }
             code => failed(code, true),
         })
     }
@@ -246,10 +251,15 @@ fn stop(child: &mut Child) -> io::Result<()> {
     child.wait().map(drop)
 }
 
+/// Whether the title ended because the graphics card was gone.
+fn card_stopped(code: i32) -> bool {
+    matches!(code as u32, 0x887a_0005..=0x887a_0007 | 0x887a_0020)
+}
+
 /// What to tell the player about a run that ended with this code.
 fn trouble(code: i32, played: bool) -> String {
     match code as u32 {
-        0x887a_0005..=0x887a_0007 | 0x887a_0020 => {
+        _ if card_stopped(code) => {
             "The graphics card stopped responding, and the game closed with it. This is a known problem on GTX 10 \
              cards that is not solved yet. It rarely means that your card is out of memory or broken.\n\nPlease send \
              the file last.log from the folder logs: it can show where the card stopped."
@@ -385,6 +395,8 @@ mod tests {
     #[test]
     fn each_end_has_its_words() {
         assert!(trouble(0x887a_0005_u32 as i32, true).contains("graphics card stopped responding"));
+        assert!(card_stopped(0x887a_0005_u32 as i32) && card_stopped(0x887a_0006_u32 as i32));
+        assert!(!card_stopped(0) && !card_stopped(0xc000_0005_u32 as i32));
         assert!(trouble(0xc000_0005_u32 as i32, true).contains("0xc0000005"));
         assert!(trouble(0, false).contains("before it could show a window"));
     }
