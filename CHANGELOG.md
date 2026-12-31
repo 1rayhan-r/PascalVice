@@ -30,6 +30,10 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   `LARP_DUALSENSE`, `LARP_HAPTICS_GAIN_DB`, `LARP_HAPTICS_LOG`, `LARP_PAD_EFFECTS_LOG`, `LARP_PAD_SECONDS`,
   `LARP_SDL_PATH`, `LARP_SKIP_BINK`, `LARP_AUDIO_ASYNC`, `LARP_AUDIO_PRIORITY`, `LARP_XMA_HOLD_MS` and
   `LARP_XMA_REFILL` only affect controller, audio or Bink runtime behavior, not shader or pipeline descriptions. (#58)
+- Six CPU title-fix and diagnostic switches no longer change the pipeline cache identity: `LARP_CAR_DETAIL`,
+  `LARP_OBJECT_ROOM`, `LARP_SPARE_JOBS`, `LARP_STEADY_AREAS`, `LARP_PARACHUTE_GUARD` and `LARP_TRACE_FOV`
+  only patch the title's own code or write diagnostics; `LARP_VIGNETTE` stays hashed because it changes generated
+  shader code. (#60)
 
 **Docs**
 
