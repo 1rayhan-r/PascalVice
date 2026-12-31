@@ -4,6 +4,48 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
+## Unreleased (after 0.9.24)
+
+Merged into `main` since 0.9.24; no release has been built from these yet.
+
+**Added**
+
+- Keys F7, F8 and F9 can be left to mods instead of the layer's own controls:
+  `LARP_RESERVE_F7 = 1` leaves F7 to mods instead of toggling first person, `LARP_RESERVE_F8 = 1` leaves F8 instead of
+  cycling vehicle camera auto-center, and `LARP_RESERVE_F9 = 1` leaves F9 instead of toggling the performance overlay.
+  All three are off by default; a rebound key still works when a reserve switch is set. Not yet tried with a mod that
+  uses them (FasterMP uses F8 and F9). (#37)
+- `LARP_PERF_OVERLAY_COMPACT = 1` (also `true`, `on` or `yes`) hides the per-pool memory list in the performance overlay
+  while keeping the total VRAM used, target and budget. Off by default. (#38)
+
+**Fixed**
+
+- Changing the launcher's Screen mode, Traffic and people density, Frame-rate target, Light hang workaround
+  (`LARP_MESH_INDEXED = 0`) or Faster night lighting (`LARP_SKIP_PIPELINES`) no longer changes the pipeline cache
+  identity. Those switches are runtime-only and do not change shader or pipeline descriptions, so toggling them keeps
+  the same prepared pipeline cache. (#40)
+
+**Docs**
+
+- PARITY.md records a pre-0.9.18 save load on a GTX 1060 6 GB (driver 582.78) with 0.9.22 at 1280x720 FSR 0.33:
+  5 h 04 m 42 s in exterior daylight gameplay, ending on the known `0x887A0006` card stop (not claimed fixed). (#39)
+- PARITY.md and CARRY.md mark the F7–F9 reserve switches and the compact performance overlay as restored. (#46)
+- Comments and the player guide now state the shipped FidelityFX SDK 2.4.0 runtime (upscaler 4.1.2, frame generation
+  4.0.2): AMD's loader picks FSR 4.x on supported AMD cards (the SDK notes list RDNA 2 / RX 6000 and newer; RX 6000 is
+  not yet measured with PascalVice) and FSR 3.1 elsewhere (GTX 10, RX 580, RDNA 1). FSR frame generation is 2x only. (#47)
+
+**Pending drafts — not merged, not in a release**
+
+- CPU floor beyond AVX1 (draft PR #41): a baseline x86-64 engine (`vodka-v1.exe`), `--target core2` translation to
+  SSE4.1/SSSE3/SSE2 images for Core 2 and older CPUs, and launcher/loader selection. Native instruction tests and a
+  Bochs CPU-model smoke test pass; the in-game Core 2 run has not been done.
+- Launcher presets and hardware-aware Auto (draft PR #44): a Preset row with Auto (this PC), Potato (60 shown), Low,
+  Balanced, Quality, Ultra and Custom; `cargo test -p vice` passes and the built window was driven through its preset
+  and row-edit paths with Win32 messages. Not merged or tested in a release package.
+- FL 11_0 device creation fallback (draft PR #45): when `D3D12CreateDevice` at FL 12_0 fails, the host retries at
+  FL 11_0 before refusing; the Shader Model 6.6 and enhanced-barrier checks are unchanged. WARP tests pass; not yet run
+  on a Maxwell 1 card (GTX 750 Ti), and no compatibility claim is made.
+
 ## 0.9.24 (31 December 2026)
 
 - "Hang workaround" has a third choice, Light, which turns indexed mesh drawing off (`LARP_MESH_INDEXED = 0`). It is not a
