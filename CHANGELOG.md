@@ -26,6 +26,10 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   the same prepared pipeline cache. (#40)
 - `LARP_RESERVE_F7`, `LARP_RESERVE_F8`, `LARP_RESERVE_F9` and `LARP_SKIP_INTRO` no longer change the pipeline cache
   identity either; they only affect gameinput key reservations or the bink intro skip. (#52)
+- Twelve more runtime HLE switches no longer change the pipeline cache identity: `LARP_RESERVE_F5`,
+  `LARP_DUALSENSE`, `LARP_HAPTICS_GAIN_DB`, `LARP_HAPTICS_LOG`, `LARP_PAD_EFFECTS_LOG`, `LARP_PAD_SECONDS`,
+  `LARP_SDL_PATH`, `LARP_SKIP_BINK`, `LARP_AUDIO_ASYNC`, `LARP_AUDIO_PRIORITY`, `LARP_XMA_HOLD_MS` and
+  `LARP_XMA_REFILL` only affect controller, audio or Bink runtime behavior, not shader or pipeline descriptions. (#58)
 
 **Docs**
 
