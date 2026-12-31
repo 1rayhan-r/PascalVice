@@ -17,6 +17,9 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   uses them (FasterMP uses F8 and F9). (#37)
 - `LARP_PERF_OVERLAY_COMPACT = 1` (also `true`, `on` or `yes`) hides the per-pool memory list in the performance overlay
   while keeping the total VRAM used, target and budget. Off by default. (#38)
+- Opt-in `LARP_PHONE_FLOOR = 1` (also `on` or `true`) enables a constant 1/24 emissive floor on the phone-screen path,
+  adapted from deVIant-2 0.4.6 (`73131f82`). Off by default; default shader output is unchanged, and day, indoor and
+  night comparisons with it enabled are still to do. (#64)
 
 **Fixed**
 
