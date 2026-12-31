@@ -24,6 +24,8 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   (`LARP_MESH_INDEXED = 0`) or Faster night lighting (`LARP_SKIP_PIPELINES`) no longer changes the pipeline cache
   identity. Those switches are runtime-only and do not change shader or pipeline descriptions, so toggling them keeps
   the same prepared pipeline cache. (#40)
+- `LARP_RESERVE_F7`, `LARP_RESERVE_F8`, `LARP_RESERVE_F9` and `LARP_SKIP_INTRO` no longer change the pipeline cache
+  identity either; they only affect gameinput key reservations or the bink intro skip. (#52)
 
 **Docs**
 
@@ -34,6 +36,8 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   4.0.2): AMD's loader picks FSR 4.x on supported AMD cards (the SDK notes list RDNA 2 / RX 6000 and newer; RX 6000 is
   not yet measured with PascalVice) and FSR 3.1 elsewhere (GTX 10, RX 580, RDNA 1). FSR frame generation is 2x only. (#47)
 - README showcase refresh: animated banner, feature panels, GIF demos, hardware floor board and an **In the lab** status table covering unreleased work and open draft PRs. (#43)
+- README and guide infographics: centered showcase/buttons plus new setup, tuning, lab, CPU-fallback, benchmark, support and contributor diagrams across README and the player/developer docs. (#55)
+- PARITY.md records that all 21 `Package` licence paths in THIRD-PARTY-NOTICES.txt are present in the 0.9.24 package; Fermi/older-GPU and pre-SSE4.1 CPU status notes updated. (#53, #55)
 
 **Pending drafts — not merged, not in a release**
 

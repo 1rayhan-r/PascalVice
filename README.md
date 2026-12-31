@@ -156,7 +156,7 @@ Use the [benchmark protocol](docs/benchmarking.md) when comparing settings, and 
   <img src="docs/art/in-the-lab.svg" alt="In the lab tracks: CPU floor, GPU floor, and launcher/high-end scaling with open draft PRs." width="1180">
 </p>
 
-**Unreleased on `main` since 0.9.24:** F7-F9 can be reserved for mods (#37), a compact performance overlay (#38), pre-0.9.18 save-load parity evidence (#39), runtime-only launcher switches no longer changing pipeline cache identity (#40), and documentation updates (#46, #47). These are merged but not yet in a published release; see the [Unreleased changelog](CHANGELOG.md#unreleased-after-0924).
+**Unreleased on `main` since 0.9.24:** F7-F9 can be reserved for mods (#37), a compact performance overlay (#38), pre-0.9.18 save-load parity evidence (#39), runtime-only launcher switches (including F7-F9 reserve and intro skip) no longer changing pipeline cache identity (#40, #52), the 0.9.24 licence-package check (#53), and documentation/infographic updates (#43, #46, #47, #55). These are merged but not yet in a published release; see the [Unreleased changelog](CHANGELOG.md#unreleased-after-0924).
 
 **Draft PRs and experiments (not merged, not in a release):**
 
