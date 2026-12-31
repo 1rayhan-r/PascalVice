@@ -44,7 +44,7 @@ Tick one only with a run that shows it: build, card, scene, and the log or a rec
 - [ ] VSync can be turned on without editing a file.
 - [ ] A `.dll` or `.asi` mod in `mods` loads, and `LARP_NO_MODS=1` stops it.
 - [ ] Ultrawide: the HUD and menus fit at 3440x1440.
-- [ ] A CPU without AVX2 reaches the world.
+- [x] A CPU without AVX2 reaches the world. ([#34](https://github.com/CheatoOfficial/PascalVice/issues/34): i5-2500K with a GTX 1050 Ti on 0.9.22 `engine\vodka-v2.exe`; the log shows the translated `victory-ivb` images loaded, 54 minutes, normal exit, no device removal.)
 - [ ] A save from 0.9.17 loads.
 - [ ] Night: cars near street lamps are neither white nor black.
 - [ ] Day, indoors (motel room 06): no glowing specks, and the phone is readable. Both faults are known in 0.9.22.
