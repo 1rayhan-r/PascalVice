@@ -9,9 +9,10 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 - When the graphics card stops responding (0x887A0006), the launcher now offers to turn on "Hang workaround" for the
   next start. It does not ask if the workaround is on, or if your settings file has a `LARP_MESH_DRAIN` line of your own.
 - "Hang workaround" has a third choice, Light, which turns indexed mesh drawing off (`LARP_MESH_INDEXED = 0`). It is not a
-  proven fix. On a GTX 1080 Ti, on one save that crashed in 3 of 3 runs without a
-  workaround, neither crashed in 3 runs. A frame in the busiest part took
-  about 47 ms with Light and 55 ms with On.
+  proven fix. On a GTX 1080 Ti, on one save that crashed in 8 of 8 runs without a workaround, it did not crash in any of
+  5 runs of up to 8 minutes (one mostly indoors). In the first comparison a frame in the busiest part took about 47 ms
+  with Light and 55 ms with On; the runs ended in different places. A player also crashed after about 3.5 hours with
+  indexed drawing off, so if Light still crashes, use On.
 
 ## 0.9.22 (30 December 2026)
 
