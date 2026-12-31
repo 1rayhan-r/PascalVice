@@ -141,14 +141,18 @@ Use the [benchmark protocol](docs/benchmarking.md) when comparing settings, and 
 
 ## In the lab
 
-These are works in progress — draft PRs and experiments, not promises for the release:
+**Unreleased on `main` since 0.9.24:** F7-F9 can be reserved for mods (#37), a compact performance overlay (#38), pre-0.9.18 save-load parity evidence (#39), runtime-only launcher switches no longer changing pipeline cache identity (#40), and documentation updates (#46, #47). These are merged but not yet in a published release; see the [Unreleased changelog](CHANGELOG.md#unreleased-after-0924).
+
+**Draft PRs and experiments (not merged, not in a release):**
 
 | Experiment | Where it stands |
 | --- | --- |
 | Core 2 CPU floor | Draft PR [#41](https://github.com/CheatoOfficial/PascalVice/pull/41) — baseline `vodka-v1.exe`, Core 2 SSE4.1 lowering, Bochs CPU-model smoke test passed, in-game run pending. |
 | Legacy barriers (RX 580, Polaris, Vega) | Draft PR [#36](https://github.com/CheatoOfficial/PascalVice/pull/36) — full RX 580 render at ~4.5–7 fps (2560×1080), legacy barrier translation in testing. |
-| Maxwell 1 / Kepler | Feature-level 11_0 path + shader lowering + legacy barriers — scoped, not started. |
-| Potato presets and auto-configuration | One-answer low-end preset and hardware-aware launcher defaults — being designed. |
+| Maxwell 1 (GTX 745/750/750 Ti) | Draft PR [#45](https://github.com/CheatoOfficial/PascalVice/pull/45) — retries D3D12 device creation at FL 11_0 when FL 12_0 fails, with the SM 6.6 and enhanced-barrier checks unchanged; WARP tests pass, no real 750 Ti run yet. |
+| Kepler (GTX 600/700) | Still needs the FL 11_0 device path, shader-model lowering below SM 6.6 and legacy barriers — research. |
+| Launcher presets and Auto | Draft PR [#44](https://github.com/CheatoOfficial/PascalVice/pull/44) — Preset row (Auto on this PC, Potato 60 shown, Low, Balanced, Quality, Ultra, Custom); unit tests and a Win32-driven UI check pass, not in a release. |
+| High-end PC scaling (RTX 5090 / 256 GB class) | Draft PRs [#49](https://github.com/CheatoOfficial/PascalVice/pull/49) (larger kept-mip, inflate and DStorage cache tiers, opt-in `VICE_CONSOLE=series-x` test override), [#50](https://github.com/CheatoOfficial/PascalVice/pull/50) (engine worker scaling on 16+ logical CPUs / 32 GiB+ RAM) and [#51](https://github.com/CheatoOfficial/PascalVice/pull/51) (1440p/2160p resolution suggestions); unit tests pass, GPU validation pending. |
 | Single-file launcher | A self-extracting single-exe prototype exists; packaging will follow a release built with the Core 2 engine. |
 
 If you have a GTX 900, RX 5000, RX 580 or Core 2 machine, capability probes and short logs are exactly the reports that move these forward.
