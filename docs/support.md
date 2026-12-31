@@ -4,6 +4,10 @@ GitHub is the current home for [downloads](https://github.com/CheatoOfficial/Pas
 
 ## Verify and install 0.9.22
 
+<p align="center">
+  <img src="art/setup-steps.svg" alt="Three steps: verify the release checksum, extract and run PascalVice.exe, then press Play for first shader preparation with F9 and F10 in game." width="1180">
+</p>
+
 Download both assets from the [official v0.9.22 release](https://github.com/CheatoOfficial/PascalVice/releases/tag/v0.9.22). In PowerShell, from the download folder:
 
 ```powershell
@@ -24,6 +28,10 @@ After approval, the launcher downloads the official versioned ZIP and verifies i
 For a manual upgrade from PascalVODKA, download and extract the new release into a new folder, copy your backed-up `data` and `PascalVODKA.ini` beside `PascalVice.exe`, then launch it. It reads `PascalVODKA.ini` (or the older `vice.ini`) when `PascalVice.ini` is absent. Check custom paths before playing if you used them.
 
 ## Common problems
+
+<p align="center">
+  <img src="art/support-flow.svg" alt="Player support flow: still preparing, 0x887A0006 freeze, VRAM or late textures, and what to redact before posting." width="1180">
+</p>
 
 | Symptom | What to check or report |
 | --- | --- |
