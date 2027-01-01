@@ -23,9 +23,12 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
 
 **Changed**
 
-- Two hot logging paths no longer take a mutex once their message cap is reached: the indirect-light stand-in's
-  "a stand-in for the indirect light" counter is now an atomic, and the mesh-drain per-program message skips its lock
-  after 16 programs have been logged. (#73, #74)
+- Hot per-frame logging paths take no mutex once their message caps are reached, and two small ambient settings use
+  atomics instead of locks: the indirect-light stand-in's "a stand-in for the indirect light" counter is atomic (#74);
+  the mesh-drain per-program message and the diagnostic "said once" lists in the ray-tracing, host, buffer/readback,
+  Ray Reconstruction and Streamline code skip their mutex after their first 16 (or 24/64) entries (#73, #75-#77, #80);
+  the `LARP_AMBIENT` and `LARP_AMBIENT_SPECULAR` cells are lock-free atomics (#78); the mip pacing job list uses a
+  stack array and the title-fix log throttle an `AtomicU64` (#79). No behavior change besides the capped log lists.
 
 **Fixed**
 
