@@ -8512,7 +8512,7 @@ impl State {
         debug_assert!(self.built_made_matches_slots());
     }
 
-    #[cfg(any(debug_assertions, test))]
+    #[cfg_attr(not(any(debug_assertions, test)), allow(dead_code))]
     fn built_made_matches_slots(&self) -> bool {
         let mut expected_mask = [0u64; 2];
         let mut expected_hi = 0u32;
