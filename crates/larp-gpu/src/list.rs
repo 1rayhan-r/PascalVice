@@ -467,10 +467,19 @@ const SPARE_STATES_MOST: usize = 128;
 /// state taken new there grew its vectors and maps again in every
 /// recording. At most [`SPARE_STATES_MOST`] of them.
 static SPARE_STATES: std::sync::Mutex<Vec<Box<crate::draw::State>>> = std::sync::Mutex::new(Vec::new());
+// Hint for empty/full fast paths; pop and push still check under SPARE_STATES.
+static SPARE_STATES_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// A cleared draw state ([`SPARE_STATES`]), or a new one.
 fn spare_state() -> Box<crate::draw::State> {
-    let spare = SPARE_STATES.lock().unwrap_or_else(|e| e.into_inner()).pop();
+    let spare = if SPARE_STATES_COUNT.load(std::sync::atomic::Ordering::Acquire) == 0 {
+        None
+    } else {
+        let mut guard = SPARE_STATES.lock().unwrap_or_else(|e| e.into_inner());
+        let state = guard.pop();
+        SPARE_STATES_COUNT.store(guard.len(), std::sync::atomic::Ordering::Release);
+        state
+    };
     spare.unwrap_or_else(|| {
         // A default state is not yet a cleared one (`pending_replay`).
         let mut state = Box::<crate::draw::State>::default();
@@ -481,9 +490,13 @@ fn spare_state() -> Box<crate::draw::State> {
 
 /// Keeps a state already cleared for [`spare_state`], up to the pool's limit.
 fn keep_spare_state(state: Box<crate::draw::State>) {
+    if SPARE_STATES_COUNT.load(std::sync::atomic::Ordering::Acquire) >= SPARE_STATES_MOST {
+        return;
+    }
     let mut spare = SPARE_STATES.lock().unwrap_or_else(|e| e.into_inner());
     if spare.len() < SPARE_STATES_MOST {
         spare.push(state);
+        SPARE_STATES_COUNT.store(spare.len(), std::sync::atomic::Ordering::Release);
     }
 }
 
