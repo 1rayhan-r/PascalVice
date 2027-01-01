@@ -265,6 +265,7 @@ fn row_text(switch: &str, value: &str) -> String {
 }
 
 /// Where [`QUESTIONS`] keeps the add-ons answer.
+#[cfg(test)]
 const ADDONS: usize = 10;
 /// Where [`QUESTIONS`] keeps the survey answer.
 pub const SHARE: usize = 11;
