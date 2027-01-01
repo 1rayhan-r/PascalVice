@@ -8,6 +8,10 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 Merged into `main` since 0.9.26; no release has been built from these yet.
 
+**Changed**
+
+- CPU-side hot-path lock fast paths and worker scaling: on 16+ logical CPUs with at least 32 GiB RAM the launcher now leaves startup/preload/in-world worker counts to the engine instead of pinning 4/4/2, while explicit `vice.ini` switches still override (#50); lock-free empty fast paths for descriptor `WAITING`/`MADE_LATE`/`STATED_LATE` (#113), texevents `OBJECT_UPLOADS` (#114), shadow `SNAPS` (#115) and host `RETIRED` bury (#116); xasync `CALLS` is an `RwLock` with an atomic empty fast path (#117); audio coprocessor `SEEN` is an `AtomicU64` (#118). Unit-tested; no in-game speedup claim yet.
+
 **Pending drafts - not merged, not in a release**
 
 - Legacy resource barriers for devices without enhanced barriers (draft PR #36): RX 580 reached the world with legacy
@@ -21,11 +25,10 @@ Merged into `main` since 0.9.26; no release has been built from these yet.
 - FL 11_0 device creation fallback (draft PR #45): when `D3D12CreateDevice` at FL 12_0 fails, the host retries at
   FL 11_0 before refusing; the Shader Model 6.6 and enhanced-barrier checks are unchanged. WARP tests pass; not yet run
   on a Maxwell 1 card (GTX 750 Ti), and no compatibility claim is made.
-- High-end PC scaling (draft PRs #49, #50, #51): larger kept-mip, inflate and DStorage cache tiers plus an opt-in
-  `VICE_CONSOLE=series-x` test override (PR #49, with optional tuning notes in `docs/support.md`); engine worker scaling
-  on 16+ logical CPUs / 32 GiB+ RAM instead of the launcher's 4/4/2 pins (PR #50); and 1440p/2160p Auto resolution
-  suggestions clamped to the screen (PR #51, coordinated with PR #44's presets). Unit tests pass; GPU validation pending.
-  Not merged, not in a release.
+- High-end PC scaling (draft PRs #49, #51): larger kept-mip, inflate and DStorage cache tiers plus an opt-in
+  `VICE_CONSOLE=series-x` test override (PR #49, with optional tuning notes in `docs/support.md`); and 1440p/2160p Auto
+  resolution suggestions clamped to the screen (PR #51, coordinated with PR #44's presets). Unit tests pass; GPU validation
+  pending. Not merged, not in a release.
 - Phone-screen floor gate fix (draft PR #71): applies `LARP_PHONE_FLOOR = 1` under the default Night lighting =
   Correct; unit tests pass, retest built and running in the test package.
 - Phone lux diagnostic (draft PR #72): opt-in `LARP_LOG_PHONE_LUX=1` logs the title's lux buffer `[L, 1/L, 8, 1/8]`
