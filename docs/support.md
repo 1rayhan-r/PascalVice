@@ -39,7 +39,24 @@ For a manual upgrade from PascalVODKA, download and extract the new release into
 | Freeze or exit with `0x887A0006` | Record exact time in the world, scene, driver, and whether **Hang workaround** was on. It is off by default, can cost about 16% FPS in the recorded 1080 Ti test, and is not a fix. If you can safely retry, add `LARP_D3D12_DRED = 1` to `PascalVice.ini` (`PascalVODKA.ini` in 0.9.22) and keep a redacted excerpt around the error. |
 | White specks or blue haze indoors | Report location, time of day, lighting preset, and matched captures if possible. No verified fix is available in 0.9.22. |
 | Lower FPS or changed image quality | Include output and render resolution, upscaler and mode, frame generation, and target FPS. Disable the frame-rate target for a fixed-settings comparison. Read the [benchmark protocol](benchmarking.md). |
+| Late textures, missing roads or freezes while driving | Storage streaming is the first thing to check. A hard drive can cause this even on a fast GPU; lower **Textures**, resolution and **Traffic and people** on 4 GB cards, and see [HDD storage and late textures](#hdd-storage-and-late-textures). |
 | Unsupported GPU | A GTX 1080 Ti result does not generalise to every GPU. The RX 580 and other GPUs without enhanced barriers are not supported by 0.9.22. |
+
+### HDD storage and late textures
+
+The game streams much of its world from `data\ttdb`, `levels.rpf` and `packs.rpf` in the game folder (the folder containing `game_scarlett_master.exe`). On a hard drive, texture pop-in, missing roads and short freezes while driving can happen even on a fast GPU. On a 4 GB card also lower **Textures**, resolution and **Traffic and people** before blaming the disk.
+
+A community workaround keeps the game on the HDD and moves those items to an SSD, with Windows symbolic links pointing from the HDD to the copies. A GTX 1060 6 GB / Ryzen 5 3600 player reported much faster texture loading in PascalVice 0.9.23 this way; it has not been measured here. Leave the game folder itself on the HDD, close the launcher first, and back up before changing anything; keep the launcher, its `cache` and `data` folders on the SSD if possible.
+
+1. Copy `data\ttdb` (its 11 folders total about 57 GB), `levels.rpf` (about 71 GB) and `packs.rpf` (about 4.5 GB) from the game folder to an SSD folder, keeping their names (for example `D:\GameSSD\ttdb`, `D:\GameSSD\levels.rpf`, `D:\GameSSD\packs.rpf`). All three need about 132 GB free; `levels.rpf` is the largest part and some users still had texture pop-in without it.
+2. Rename the originals in the game folder as backups (`ttdb.bak`, `levels.rpf.bak`, `packs.rpf.bak`) and check the copies match.
+3. In an elevated Command Prompt, create the links (adjust the paths to your drives):
+   ```bat
+   mklink /D "F:\Game\game\data\ttdb" "D:\GameSSD\ttdb"
+   mklink "F:\Game\game\levels.rpf" "D:\GameSSD\levels.rpf"
+   mklink "F:\Game\game\packs.rpf" "D:\GameSSD\packs.rpf"
+   ```
+4. Start the launcher and point it at the same game folder; if automatic discovery misses it, use **Browse…**. Delete the `.bak` copies once it works. To undo, delete the links and rename the backups back.
 
 ## Upscaler and frame generation runtimes
 
