@@ -4,21 +4,9 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
-## Unreleased (after 0.9.25)
+## Unreleased (after 0.9.26)
 
-Merged into `main` since 0.9.25; no release has been built from these yet.
-
-**Fixed**
-
-- `larp-gpu` release builds compile again after the `built_made_matches_slots` cfg gate fix (#88, for #87).
-- Launcher frame-generation labels fixed: 3x/4x choices now read `Intel Arc XeSS` and the Frame generation row warns when the chosen generator caps at 2x (issue #67, PR #69).
-- Shipped `ambient-live.txt` now uses `gloss=1` and `gloss_day=0.12` (was `1.5` and `0`) so metallic paint and wheel rims keep sky reflections in daylight and contrast in shadow/night (issue #106 comparison captures). `specular=0` and the other values are unchanged; `preset_night=1,0.01` stays the shipped default for F10 **Night / contrast** (the issue's `0,0.01` for black unlit rooms is documented as an optional user edit).
-
-**Changed**
-
-- CPU-side performance work merged after 0.9.25 (unit-tested, no in-game measurement claimed): draw `set_table_noted` guard with the BuiltMade mask and lock-free `ambient_count` (#87); stack/TLS scratch in `XMemMapPhysicalPagesScatter` (#91); lock-free mounted-drive mask in `files::translate` (#92); skip the tick-hold sleep when Reflex reports CPU-bound and back off refused sleep-mode changes (#93); 4-slot atomic Bink movie cache (#94); persistent 3-worker texture detile pool (#95); DirectStorage reader timing only with INFO logging and amortized cycle sampling (#96); bind-buffer trim hysteresis/cooldown with deferred oversized-indirect release (#97); cached steady-state Lift thread priority (#98); throttled SDL poll/hotplug cadence and cached PlayStation pad flag (#99); adaptive XMA decoder worker park (#100); `WaitOnAddress` DSP drain with last-completion wake and attached-image loader fast path (#101); same-frame saturation cache in texture job rounds (#102); adaptive bind-memo trial-probe backoff (1/16 to 1/128, reset on hit) (#105).
-- Support guide additions: HDD storage guidance for late textures (`docs/support.md`, #62) and optional `ambient-live.txt` indoor-light and reflection notes (#108).
-- Mesh proxy batching optimizations (#103, `third-party/meshemu/proxy/proxy.cpp` + rebuilt `bin/d3d12.dll`): deduplicates batched compute state, adds a `BatchAlloc` bump fast-path and diffs `FlushBatch` graphics arguments. Contributor GTX 1060 6 GB run showed clean picture parity and steady timing against stock; external hang behavior unchanged.
+Merged into `main` since 0.9.26; no release has been built from these yet.
 
 **Pending drafts - not merged, not in a release**
 
@@ -48,6 +36,21 @@ Merged into `main` since 0.9.25; no release has been built from these yet.
   pending. Not merged.
 - Repository moderation guard for malware lures and prompt injection (draft PR #54): deterministic scanner with unit
   tests; not enabled and not merged.
+
+## 0.9.26 (2 January 2027)
+
+**Fixed**
+
+- `larp-gpu` release builds compile again after the `built_made_matches_slots` cfg gate fix (#88, for #87).
+- Launcher frame-generation labels fixed: 3x/4x choices now read `Intel Arc XeSS` and the Frame generation row warns when the chosen generator caps at 2x (issue #67, PR #69).
+- Shipped `ambient-live.txt` now uses `gloss=1`, `gloss_day=0.12` (was `1.5`, `0`) and `preset_night=0,0.01` (was `1,0.01`) so metallic paint and wheel rims keep sky reflections in daylight and contrast in shadow/night, and F10 **Night / contrast** gives deep shadows in unlit rooms (issue #106 comparison captures). With `preset_night=0,0.01` the ambient fill is off under that preset so unlit rooms go black and the metallic fix also holds at sunset/night; set `preset_night=1,0.01` if you prefer ambient fill there. `specular=0` and the other values are unchanged; in the default follow-file/Day modes lower `ambient=` for deeper night shadows/metallic contrast.
+
+**Changed**
+
+- CPU-side performance work (unit-tested, no in-game measurement claimed): draw `set_table_noted` guard with the BuiltMade mask and lock-free `ambient_count` (#87); stack/TLS scratch in `XMemMapPhysicalPagesScatter` (#91); lock-free mounted-drive mask in `files::translate` (#92); skip the tick-hold sleep when Reflex reports CPU-bound and back off refused sleep-mode changes (#93); 4-slot atomic Bink movie cache (#94); persistent 3-worker texture detile pool (#95); DirectStorage reader timing only with INFO logging and amortized cycle sampling (#96); bind-buffer trim hysteresis/cooldown with deferred oversized-indirect release (#97); cached steady-state Lift thread priority (#98); throttled SDL poll/hotplug cadence and cached PlayStation pad flag (#99); adaptive XMA decoder worker park (#100); `WaitOnAddress` DSP drain with last-completion wake and attached-image loader fast path (#101); same-frame saturation cache in texture job rounds (#102); adaptive bind-memo trial-probe backoff (1/16 to 1/128, reset on hit) (#105).
+- Support guide additions: HDD storage guidance for late textures (`docs/support.md`, #62) and optional `ambient-live.txt` indoor-light and reflection notes (#108).
+- Mesh proxy batching optimizations (#103, `third-party/meshemu/proxy/proxy.cpp` + rebuilt `bin/d3d12.dll`): deduplicates batched compute state, adds a `BatchAlloc` bump fast-path and diffs `FlushBatch` graphics arguments. Contributor GTX 1060 6 GB run showed clean picture parity and steady timing against stock; external hang behavior unchanged.
+- Validation switch `LARP_FG_UNFOCUSED = 1`: lets frame generation present generated pictures while the game window is not foreground (off by default, so a background window still spends nothing on generated frames). Used by the background 1080p60 package validation, which must never take focus or input.
 
 ## 0.9.25 (1 January 2027)
 
