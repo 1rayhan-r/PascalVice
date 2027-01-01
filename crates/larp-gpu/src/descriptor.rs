@@ -1449,14 +1449,17 @@ impl View {
 /// statement its slots stay null, which read the zeros its copy would hold.
 static WAITING: std::sync::Mutex<std::collections::BTreeMap<usize, Vec<u64>>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
+static HAS_WAITING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Textures given their host copy since [`make_waiting`] last ran.
 static MADE_LATE: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+static HAS_MADE_LATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Textures the title fills and has stated written whose view a slot made
 /// inside a submission's drain was found to hold, with no host copy
 /// ([`stated_late`]): the next submission makes their copies.
 static STATED_LATE: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+static HAS_STATED_LATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// A slot made inside a submission's drain holds a view of `resource`, a
 /// texture the title fills and has stated written, which has no host copy.
@@ -1468,11 +1471,16 @@ static STATED_LATE: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::ne
 /// stated written before the slot was waiting: that statement found no slot
 /// (`host::HostHeap::mirror_by`).
 pub(crate) fn stated_late(resource: usize) {
-    STATED_LATE.lock().unwrap_or_else(|e| e.into_inner()).push(resource);
+    let mut stated = STATED_LATE.lock().unwrap_or_else(|e| e.into_inner());
+    stated.push(resource);
+    HAS_STATED_LATE.store(true, std::sync::atomic::Ordering::Release);
 }
 
 /// Whether slots wait for the host copy of texture `resource` ([`WAITING`]).
 pub(crate) fn waits(resource: usize) -> bool {
+    if !HAS_WAITING.load(std::sync::atomic::Ordering::Acquire) {
+        return false;
+    }
     WAITING.lock().unwrap_or_else(|e| e.into_inner()).get(&resource).is_some_and(|slots| !slots.is_empty())
 }
 
@@ -1513,10 +1521,9 @@ pub(crate) fn makings_line() {
 /// Title texture `resource` was given its host copy (called under that
 /// texture's own lock: nothing else is locked here).
 pub(crate) fn texture_made(resource: usize) {
-    MADE_LATE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .push(resource);
+    let mut made = MADE_LATE.lock().unwrap_or_else(|e| e.into_inner());
+    made.push(resource);
+    HAS_MADE_LATE.store(true, std::sync::atomic::Ordering::Release);
 }
 
 /// The slot at `handle` was written with a view of texture `resource`,
@@ -1531,6 +1538,7 @@ fn wait_for(resource: usize, handle: u64) {
         if !slots.contains(&handle) {
             slots.push(handle);
         }
+        HAS_WAITING.store(true, std::sync::atomic::Ordering::Release);
         slots.len() > MOST
     };
     if many {
@@ -1549,16 +1557,41 @@ fn wait_for(resource: usize, handle: u64) {
 pub(crate) fn make_waiting() {
     // The copies a drain left to this submission ([`stated_late`]), first:
     // each making notes its texture made, for the slots below.
-    let stated = std::mem::take(&mut *STATED_LATE.lock().unwrap_or_else(|e| e.into_inner()));
-    for resource in stated {
-        crate::resource::host_copy_stated(resource as This);
+    if HAS_STATED_LATE.load(std::sync::atomic::Ordering::Acquire) {
+        let stated = {
+            let mut guard = STATED_LATE.lock().unwrap_or_else(|e| e.into_inner());
+            let taken = std::mem::take(&mut *guard);
+            HAS_STATED_LATE.store(false, std::sync::atomic::Ordering::Release);
+            taken
+        };
+        for resource in stated {
+            crate::resource::host_copy_stated(resource as This);
+        }
     }
-    let made = std::mem::take(&mut *MADE_LATE.lock().unwrap_or_else(|e| e.into_inner()));
+    if !HAS_MADE_LATE.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let made = {
+        let mut guard = MADE_LATE.lock().unwrap_or_else(|e| e.into_inner());
+        let taken = std::mem::take(&mut *guard);
+        HAS_MADE_LATE.store(false, std::sync::atomic::Ordering::Release);
+        taken
+    };
+    if made.is_empty() || !HAS_WAITING.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
     for resource in made {
-        let handles = WAITING
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&resource);
+        if !HAS_WAITING.load(std::sync::atomic::Ordering::Acquire) {
+            break;
+        }
+        let handles = {
+            let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+            let removed = waiting.remove(&resource);
+            if waiting.is_empty() {
+                HAS_WAITING.store(false, std::sync::atomic::Ordering::Release);
+            }
+            removed
+        };
         for handle in handles.into_iter().flatten() {
             // Only if the slot still holds a view of that texture: the
             // title may have written it since (and a view of another
@@ -1987,10 +2020,13 @@ impl Views {
 /// The title released `resource`: the views naming it go stale.
 /// Run after `poolheap::gone`, which still needs the resource's view keys.
 pub(crate) fn forget(resource: usize) {
-    WAITING
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&resource);
+    if HAS_WAITING.load(std::sync::atomic::Ordering::Acquire) {
+        let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+        waiting.remove(&resource);
+        if waiting.is_empty() {
+            HAS_WAITING.store(false, std::sync::atomic::Ordering::Release);
+        }
+    }
     let mut views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
     let Some(entries) = views.by_resource.remove(&resource) else {
         return;
