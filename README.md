@@ -195,8 +195,8 @@ If you have a GTX 900, RX 5000, RX 580 or Core 2 machine, capability probes and 
 3. Development now continues as **PascalVice**. See [CREDITS.md](CREDITS.md) for attribution, including [deVIant-2](https://github.com/DanShag/deVIant-2), [Tequila](https://github.com/recompdev/tequila), RUM and other upstream contributors. [Historical engineering notes](docs/history.md) distinguish inherited results from current testing.
 
 - **Canonical repository:** [GitHub](https://github.com/CheatoOfficial/PascalVice) for development, releases, issues and PRs.
-- **Source mirrors:** [Cheato Git](https://git.chea.to/cheato/PascalVice) · [GTA Hub](https://git.gtahub.st/CheatoOfficial/PascalVice). Mirrors may lag; file new reports on GitHub.
-- **Legacy archives:** [Cheato Git PascalVODKA](https://git.chea.to/cheato/PascalVODKA) · [GTA Hub PascalVODKA](https://git.gtahub.st/CheatoOfficial/PascalVODKA).
+- **Source mirror:** [Cheato Git](https://git.chea.to/cheato/PascalVice). Mirrors may lag; file new reports on GitHub.
+- **Legacy archive:** [Cheato Git PascalVODKA](https://git.chea.to/cheato/PascalVODKA).
 - **Website:** [chea.to](https://chea.to/).
 
 The workspace is **GPL-3.0-or-later**; see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Supply your own authorized game files. Do not share game files, saves, proprietary assets or links to leaked material. PascalVice is an independent project and is not affiliated with the game's developers or publisher.
