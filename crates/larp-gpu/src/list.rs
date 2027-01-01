@@ -397,11 +397,14 @@ const INDIRECT_HOT_MIN: u64 = 64 << 10;
 static IDLE_INDIRECT_BYTES: [std::sync::atomic::AtomicU64; 2] =
     [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
+fn idle_indirect_cap_for(env_mb: Option<u64>, tight: bool) -> u64 {
+    env_mb.unwrap_or(if tight { 16 } else { 32 }).saturating_mul(1 << 20)
+}
+
 fn idle_indirect_cap() -> u64 {
     static MB: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
-    MB.get_or_init(|| std::env::var("LARP_IDLE_INDIRECT_CAP_MB").ok()?.trim().parse().ok())
-        .unwrap_or_else(|| if crate::cardmem::tight_budget() { 16 } else { 32 })
-        .saturating_mul(1 << 20)
+    let env_mb = *MB.get_or_init(|| std::env::var("LARP_IDLE_INDIRECT_CAP_MB").ok()?.trim().parse().ok());
+    idle_indirect_cap_for(env_mb, crate::cardmem::tight_budget())
 }
 
 fn over_indirect_cap(retained: u64, bytes: u64, cap: u64) -> bool {
@@ -623,6 +626,18 @@ fn idle_list_sheds_oversized_indirect_off_lock_and_retains_64kib_hot() {
     }
 }
 
+#[test]
+fn idle_indirect_cap_preserves_env_and_tight_budget_clamping() {
+    assert_eq!(idle_indirect_cap_for(None, false), 32 << 20);
+    assert_eq!(idle_indirect_cap_for(None, true), 16 << 20);
+    assert_eq!(idle_indirect_cap_for(Some(8), false), 8 << 20);
+    assert_eq!(idle_indirect_cap_for(Some(24), true), 24 << 20);
+    assert_eq!(idle_indirect_cap_for(Some(0), true), 0);
+    assert!(over_indirect_cap(16 << 20, 128 << 10, idle_indirect_cap_for(None, true)));
+    assert!(!over_indirect_cap(16 << 20, 128 << 10, idle_indirect_cap_for(None, false)));
+    assert!(!over_indirect_cap(16 << 20, INDIRECT_HOT_MIN, idle_indirect_cap_for(None, true)));
+}
+
 impl Drop for HostLease {
     fn drop(&mut self) {
         let ran = *self.ran.get_mut();
@@ -633,6 +648,10 @@ impl Drop for HostLease {
         }
         let Some(host) = self.host.take() else { return };
         if IDLE_FULL.load(std::sync::atomic::Ordering::Acquire) {
+            if let Some((buffer, freed)) = host.take_oversized_indirect(INDIRECT_HOT_MIN) {
+                crate::host::release_later(vec![buffer], freed);
+                crate::host::bind_trimmed(freed);
+            }
             #[cfg(feature = "diagnostics")]
             crate::copystat::add(crate::copystat::C::HostListsOver, 1);
             return;
@@ -647,7 +666,7 @@ impl Drop for HostLease {
         let cap = if indirect > INDIRECT_HOT_MIN { idle_indirect_cap() } else { 0 };
         let (mut idle, excess) = idle_for_return(&IDLE, pool, indirect, cap, || {
             if let Some((buffer, freed)) = host.take_oversized_indirect(INDIRECT_HOT_MIN) {
-                drop(buffer);
+                crate::host::release_later(vec![buffer], freed);
                 crate::host::bind_trimmed(freed);
             }
         });
@@ -663,6 +682,11 @@ impl Drop for HostLease {
                 IDLE_FULL.store(true, std::sync::atomic::Ordering::Release);
             }
         } else {
+            drop(idle);
+            if let Some((buffer, freed)) = host.take_oversized_indirect(INDIRECT_HOT_MIN) {
+                crate::host::release_later(vec![buffer], freed);
+                crate::host::bind_trimmed(freed);
+            }
             #[cfg(feature = "diagnostics")]
             crate::copystat::add(crate::copystat::C::HostListsOver, 1);
         }
