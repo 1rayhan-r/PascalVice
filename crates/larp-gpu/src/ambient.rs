@@ -2835,13 +2835,9 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
     if (role == Role::Air && (constant > 0.0 || !air_on())) || (role == Role::AlphaAir && (constant > 0.0 || !alpha_air_on())) {
         return false;
     }
-    static SAID: Mutex<u32> = Mutex::new(0);
-    {
-        let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
-        if *said < 5 {
-            *said += 1;
-            tracing::info!(?role, size = ?views.size, level, constant, "a stand-in for the indirect light");
-        }
+    static SAID: AtomicU32 = AtomicU32::new(0);
+    if SAID.load(Ordering::Relaxed) < 5 && SAID.fetch_add(1, Ordering::Relaxed) < 5 {
+        tracing::info!(?role, size = ?views.size, level, constant, "a stand-in for the indirect light");
     }
     list.keep(&pass.cells);
     list.keep(&pass.points);
