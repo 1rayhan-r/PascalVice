@@ -1563,10 +1563,12 @@ extern "system" fn submit(
     data: *const c_void,
     notification: u32,
 ) -> HRESULT {
-    static SEEN: Mutex<u64> = Mutex::new(0);
-    if command < 64 && *lock(&SEEN) & 1 << command == 0 {
-        *lock(&SEEN) |= 1 << command;
-        tracing::debug!(command, "audio coprocessor: first command of this kind");
+    static SEEN: AtomicU64 = AtomicU64::new(0);
+    if command < 64 {
+        let bit = 1u64 << command;
+        if SEEN.load(Ordering::Relaxed) & bit == 0 && SEEN.fetch_or(bit, Ordering::Relaxed) & bit == 0 {
+            tracing::debug!(command, "audio coprocessor: first command of this kind");
+        }
     }
     let word = |at: usize| -> Option<u32> {
         // SAFETY: the command's data starts with these u32 fields.
