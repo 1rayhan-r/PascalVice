@@ -11,6 +11,7 @@ Merged into `main` since 0.9.25; no release has been built from these yet.
 **Fixed**
 
 - `larp-gpu` release builds compile again after the `built_made_matches_slots` cfg gate fix (#88, for #87).
+- Launcher frame-generation labels fixed: 3x/4x choices now read `Intel Arc XeSS` and the Frame generation row warns when the chosen generator caps at 2x (issue #67, PR #69).
 - Shipped `ambient-live.txt` now uses `gloss=1` and `gloss_day=0.12` (was `1.5` and `0`) so metallic paint and wheel rims keep sky reflections in daylight and contrast in shadow/night (issue #106 comparison captures). `specular=0` and the other values are unchanged; `preset_night=1,0.01` stays the shipped default for F10 **Night / contrast** (the issue's `0,0.01` for black unlit rooms is documented as an optional user edit).
 
 **Changed**
@@ -41,8 +42,6 @@ Merged into `main` since 0.9.25; no release has been built from these yet.
 - Phone lux diagnostic (draft PR #72): opt-in `LARP_LOG_PHONE_LUX=1` logs the title's lux buffer `[L, 1/L, 8, 1/8]`
   every 5 s with the floor and emissive boost ratios and a one-time used-binding list. Off by default; unit tests pass
   and GPU-tested in game (L 256 outdoors at noon, 13.6 in the motel room). Not merged, not in a release.
-- Launcher frame-generation labels (draft PR #69): 3x/4x choices read Intel Arc XeSS where available and the launcher
-  warns when the chosen Frame generator caps at 2x; unit tests and a Win32-driven UI check pass. Not merged.
 - XeSS frame generation 3x/4x off Intel Arc (draft PR #63): unlock and pacing work, not live-tested. Not merged.
 - Mesh and draw recording optimizations for low-core and high-core CPUs (draft PR #61): tests pass, GPU validation
   pending. Not merged.
