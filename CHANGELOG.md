@@ -16,6 +16,7 @@ Merged into `main` since 0.9.25; no release has been built from these yet.
 **Changed**
 
 - CPU-side performance work merged after 0.9.25 (unit-tested, no in-game measurement claimed): draw `set_table_noted` guard with the BuiltMade mask and lock-free `ambient_count` (#87); stack/TLS scratch in `XMemMapPhysicalPagesScatter` (#91); lock-free mounted-drive mask in `files::translate` (#92); skip the tick-hold sleep when Reflex reports CPU-bound and back off refused sleep-mode changes (#93); 4-slot atomic Bink movie cache (#94); persistent 3-worker texture detile pool (#95); DirectStorage reader timing only with INFO logging and amortized cycle sampling (#96); bind-buffer trim hysteresis/cooldown with deferred oversized-indirect release (#97); cached steady-state Lift thread priority (#98); throttled SDL poll/hotplug cadence and cached PlayStation pad flag (#99); adaptive XMA decoder worker park (#100); `WaitOnAddress` DSP drain with last-completion wake and attached-image loader fast path (#101); same-frame saturation cache in texture job rounds (#102); adaptive bind-memo trial-probe backoff (1/16 to 1/128, reset on hit) (#105).
+- Support guide additions: HDD storage guidance for late textures (`docs/support.md`, #62) and optional `ambient-live.txt` indoor-light and reflection notes (#108).
 
 **Pending drafts - not merged, not in a release**
 
@@ -45,11 +46,10 @@ Merged into `main` since 0.9.25; no release has been built from these yet.
 - XeSS frame generation 3x/4x off Intel Arc (draft PR #63): unlock and pacing work, not live-tested. Not merged.
 - Mesh and draw recording optimizations for low-core and high-core CPUs (draft PR #61): tests pass, GPU validation
   pending. Not merged.
-- HDD storage guidance for late textures (docs PR #62): player guide addition, awaiting merge.
 - Repository moderation guard for malware lures and prompt injection (draft PR #54): deterministic scanner with unit
   tests; not enabled and not merged.
-- Meshemu proxy batch/state dedup (PR #103): source-only edit to `third-party/meshemu/proxy/proxy.cpp`; the shipped
-  `third-party/meshemu/bin/d3d12.dll` has not been rebuilt, so it is not merged.
+- Meshemu proxy batch/state dedup (PR #103): source edit plus rebuilt `third-party/meshemu/bin/d3d12.dll`; awaiting a
+  live GTX 10 check, not merged.
 
 ## 0.9.25 (1 January 2027)
 
