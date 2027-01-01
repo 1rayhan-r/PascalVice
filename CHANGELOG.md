@@ -21,6 +21,12 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   adapted from deVIant-2 0.4.6 (`73131f82`). Off by default; default shader output is unchanged, and day, indoor and
   night comparisons with it enabled are still to do. (#64)
 
+**Changed**
+
+- Two hot logging paths no longer take a mutex once their message cap is reached: the indirect-light stand-in's
+  "a stand-in for the indirect light" counter is now an atomic, and the mesh-drain per-program message skips its lock
+  after 16 programs have been logged. (#73, #74)
+
 **Fixed**
 
 - Changing the launcher's Screen mode, Traffic and people density, Frame-rate target, Light hang workaround
