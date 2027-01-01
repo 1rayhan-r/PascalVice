@@ -16,7 +16,7 @@
 <br>
 
 <p align="center">
-  <a href="https://github.com/CheatoOfficial/PascalVice/releases/latest"><img src="docs/art/btn-download.svg" alt="Download PascalVice 0.9.24" width="204"></a>
+  <a href="https://github.com/CheatoOfficial/PascalVice/releases/latest"><img src="docs/art/btn-download.svg" alt="Download PascalVice 0.9.25" width="204"></a>
   &nbsp;
   <a href="docs/support.md"><img src="docs/art/btn-guide.svg" alt="Player guide: setup, support, FAQ" width="204"></a>
   &nbsp;
@@ -115,7 +115,7 @@ These are starting guidelines, not a support guarantee. Knowing the gates does n
   <img src="docs/art/setup-steps.svg" alt="Three steps: verify the release checksum, extract and run PascalVice.exe, then press Play for first shader preparation with F9 and F10 in game." width="1180">
 </p>
 
-1. **Get the release.** Download the [latest release](https://github.com/CheatoOfficial/PascalVice/releases/latest) (v0.9.24 at the time of writing) and its `.sha256` companion. Verify the archive as described in the [player and troubleshooting guide](docs/support.md).
+1. **Get the release.** Download the [latest release](https://github.com/CheatoOfficial/PascalVice/releases/latest) (v0.9.25 at the time of writing) and its `.sha256` companion. Verify the archive as described in the [player and troubleshooting guide](docs/support.md).
 2. **Extract it.** Unpack the whole archive to a writable folder and run **`PascalVice.exe`**. If automatic discovery fails, use **Browse** to select your own local installation — the folder containing `game_scarlett_master.exe`.
 3. **Press Play.** The first run prepares shaders; allow roughly 15–25 minutes depending on the system. In game, **F9** opens the performance display and **F10** opens settings.
 
@@ -156,7 +156,7 @@ Use the [benchmark protocol](docs/benchmarking.md) when comparing settings, and 
   <img src="docs/art/in-the-lab.svg" alt="In the lab tracks: CPU floor, GPU floor, and launcher/high-end scaling with open draft PRs." width="1180">
 </p>
 
-**Unreleased on `main` since 0.9.24:** F7-F9 can be reserved for mods (#37), a compact performance overlay (#38), pre-0.9.18 save-load parity evidence (#39), runtime-only launcher switches (including F7-F9 reserve and intro skip), HLE audio/controller/Bink switches and CPU title-fix/FOV-trace switches no longer changing pipeline cache identity (#40, #52, #58, #60), an opt-in phone-screen emissive floor `LARP_PHONE_FLOOR=1` (#64), the 0.9.24 licence-package check (#53), and documentation/infographic updates (#43, #46, #47, #55). These are merged but not yet in a published release; see the [Unreleased changelog](CHANGELOG.md#unreleased-after-0924).
+**Shipped in 0.9.25:** F7-F9 can be reserved for mods (#37), a compact performance overlay (#38), the opt-in `LARP_PHONE_FLOOR = 1` phone-screen floor (#64), runtime-only launcher switches (including F7-F9 reserve and intro skip) no longer changing pipeline cache identity (#40, #52, #58, #60), lock-free per-frame logging and ambient settings (#73-#80), and documentation/infographic updates (#43, #46, #47, #55). See the [0.9.25 changelog](CHANGELOG.md#0925-1-january-2027).
 
 **Draft PRs and experiments (not merged, not in a release):**
 
