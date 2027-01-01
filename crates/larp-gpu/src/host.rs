@@ -6795,8 +6795,11 @@ struct CardConstPool<T> {
     /// Slabs returned past the cap, parked for the next taker ([`Surplus`]).
     surplus: Surplus<T>,
     min_unused: [usize; 2],
+    prev_min: [usize; 2],
     window_frame: u64,
     last_alloc_frame: u64,
+    pressure_windows: u32,
+    last_trim_frame: Option<u64>,
 }
 
 impl<T> CardConstPool<T> {
@@ -6807,8 +6810,11 @@ impl<T> CardConstPool<T> {
             bytes: 0,
             surplus: Surplus::new(CARD_CONST_SPARE_MOST),
             min_unused: [0; 2],
+            prev_min: [0; 2],
             window_frame: 0,
             last_alloc_frame: 0,
+            pressure_windows: 0,
+            last_trim_frame: None,
         }
     }
 
@@ -7480,6 +7486,8 @@ struct Spare<T> {
     prev_min: [usize; 2],
     window_frame: u64,
     last_alloc_frame: [u64; 2],
+    pressure_windows: u32,
+    last_trim_frame: [Option<u64>; 2],
     cap: u64,
 }
 
@@ -7509,6 +7517,8 @@ impl<T> Spare<T> {
             prev_min: [0; 2],
             window_frame: 0,
             last_alloc_frame: [0; 2],
+            pressure_windows: 0,
+            last_trim_frame: [None; 2],
             cap,
         }
     }
@@ -7587,29 +7597,61 @@ fn drain_cold<T>(bin: &mut Vec<T>, count: usize, eligible: fn(&T) -> bool, remov
 
 const PRESSURE_WINDOW: u64 = 45;
 const ALLOCATION_COOLDOWN: u64 = 90;
+const TARGET_TRIM_COOLDOWN: u64 = 180;
+const CARD_CONST_TARGET_FLOOR: u64 = 16 << 20;
+const CARD_CONST_EMERGENCY_FLOOR: u64 = 8 << 20;
 
 impl<T> CardConstPool<T> {
-    fn trim(&mut self, frame: u64) -> Vec<T> {
+    fn trim(&mut self, frame: u64, level: TrimPressure) -> Vec<T> {
         let mut removed = Vec::new();
+        if level == TrimPressure::Calm {
+            self.pressure_windows = 0;
+            if frame.saturating_sub(self.window_frame) >= 120 {
+                self.prev_min = self.min_unused;
+                self.min_unused = [self.first.len(), self.full.len()];
+                self.window_frame = frame;
+            }
+            return removed;
+        }
         if frame.saturating_sub(self.window_frame) < PRESSURE_WINDOW {
             return removed;
         }
-        if frame.saturating_sub(self.last_alloc_frame) >= ALLOCATION_COOLDOWN || self.bytes > (16 << 20) {
-            let mut budget = self.bytes.saturating_sub(8 << 20).min(8 << 20);
+        let emergency = level == TrimPressure::OverBudget;
+        self.pressure_windows = self.pressure_windows.saturating_add(1);
+        let sustained = emergency || self.pressure_windows >= 2;
+        let ready = frame.saturating_sub(self.last_alloc_frame) >= ALLOCATION_COOLDOWN;
+        let cooled = emergency
+            || self
+                .last_trim_frame
+                .is_none_or(|last| frame.saturating_sub(last) >= TARGET_TRIM_COOLDOWN);
+        let floor = if emergency { CARD_CONST_EMERGENCY_FLOOR } else { CARD_CONST_TARGET_FLOOR };
+        if sustained && cooled && (ready || (emergency && self.bytes > (16 << 20))) {
+            let mut budget = self.bytes.saturating_sub(floor).min(8 << 20);
             for (i, bin, size) in [(1, &mut self.full, CARD_CONST_FULL), (0, &mut self.first, CARD_CONST_FIRST)] {
-                let n = self.min_unused[i].saturating_sub(2).min((budget / size) as usize);
-                drain_cold(bin, n, |_| true, &mut removed);
-                budget -= n as u64 * size;
-                self.bytes -= n as u64 * size;
+                let unused = if emergency || ready {
+                    self.min_unused[i]
+                } else {
+                    self.prev_min[i].min(self.min_unused[i])
+                };
+                let n = unused.saturating_sub(2).min((budget / size) as usize);
+                if n != 0 {
+                    drain_cold(bin, n, |_| true, &mut removed);
+                    budget -= n as u64 * size;
+                    self.bytes -= n as u64 * size;
+                }
+            }
+            if !removed.is_empty() && !emergency {
+                self.last_trim_frame = Some(frame);
             }
         }
+        self.prev_min = self.min_unused;
         self.min_unused = [self.first.len(), self.full.len()];
         self.window_frame = frame;
         removed
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TrimPressure {
     Calm,
     Target,
@@ -7619,25 +7661,49 @@ enum TrimPressure {
 impl<T> Spare<T> {
     fn trim(&mut self, frame: u64, level: TrimPressure) -> Vec<T> {
         let pressure = level != TrimPressure::Calm;
+        let emergency = level == TrimPressure::OverBudget;
+        if !pressure {
+            self.pressure_windows = 0;
+        }
         let window = if pressure { PRESSURE_WINDOW } else { 120 };
         let mut removed = Vec::new();
         if frame.saturating_sub(self.window_frame) < window {
             return removed;
         }
-        let floor = if level == TrimPressure::OverBudget { 8 << 20 } else { 16 << 20 };
+        if pressure {
+            self.pressure_windows = self.pressure_windows.saturating_add(1);
+        }
+        let sustained = emergency || self.pressure_windows >= 2;
+        let floor = if emergency { 8 << 20 } else { 16 << 20 };
         let mut budget = self.card_bytes.saturating_sub(floor).min(4 * SCRATCH_CHUNK);
         for (i, bin, size) in [(1, &mut self.full, SCRATCH_CHUNK), (0, &mut self.first, SCRATCH_FIRST)] {
             let ready = frame.saturating_sub(self.last_alloc_frame[i]) >= ALLOCATION_COOLDOWN;
+            let cooled = emergency
+                || self.last_trim_frame[i]
+                    .is_none_or(|last| frame.saturating_sub(last) >= TARGET_TRIM_COOLDOWN);
             let cold = self.prev_min[i].min(self.min_unused[i]);
-            let unused = if pressure && ready { self.min_unused[i] } else { cold };
+            let unused = if !pressure {
+                cold
+            } else if !sustained || !cooled {
+                0
+            } else if ready {
+                self.min_unused[i]
+            } else {
+                cold
+            };
             let n = unused.saturating_sub(1).min((budget / size) as usize);
-            drain_cold(bin, n, self.is_card, &mut removed);
-            self.unused[i] -= n;
-            self.min_unused[i] -= n;
-            let bytes = n as u64 * size;
-            self.bytes -= bytes;
-            self.card_bytes -= bytes;
-            budget -= bytes;
+            if n != 0 {
+                drain_cold(bin, n, self.is_card, &mut removed);
+                self.unused[i] -= n;
+                self.min_unused[i] -= n;
+                let bytes = n as u64 * size;
+                self.bytes -= bytes;
+                self.card_bytes -= bytes;
+                budget -= bytes;
+                if pressure && !emergency {
+                    self.last_trim_frame[i] = Some(frame);
+                }
+            }
         }
         self.prev_min = self.min_unused;
         self.min_unused = self.unused;
@@ -7711,17 +7777,101 @@ fn bind_trim_enabled() -> bool {
     *ENABLED.get_or_init(|| default_enabled("LARP_BIND_SPARE_TRIM"))
 }
 
-fn trim_idle_bind_spares() {
-    static PRESSURE: AtomicBool = AtomicBool::new(false);
-    let figures = crate::cardmem::figures();
-    let over = figures.is_some_and(|f| f.budget != 0 && f.used > f.target());
-    let pressure = if !PRESSURE.swap(over, Ordering::Relaxed) || !over {
+const BIND_PRESSURE_STREAK: u32 = 4;
+const BIND_CALM_EXIT_STREAK: u32 = 3;
+const BIND_PRESSURE_COOLDOWN_TICKS: u32 = 6;
+const CRITICAL_BUDGET_MARGIN_BYTES: u64 = 32 << 20;
+const CRITICAL_PLACED_FREE_MB: u64 = 4;
+
+#[derive(Clone, Copy, Default)]
+struct BindTrimHysteresis {
+    active: bool,
+    hot_ticks: u32,
+    calm_ticks: u32,
+    cooldown_ticks: u32,
+}
+
+impl BindTrimHysteresis {
+    const fn new() -> Self {
+        Self { active: false, hot_ticks: 0, calm_ticks: 0, cooldown_ticks: 0 }
+    }
+
+    fn sample(&mut self, figures: Option<crate::cardmem::Figures>, placed_card_free_mb: Option<u64>) -> TrimPressure {
+        let Some(f) = figures.filter(|f| f.budget != 0) else {
+            self.hot_ticks = 0;
+            if self.active {
+                self.calm_ticks += 1;
+                if self.calm_ticks >= BIND_CALM_EXIT_STREAK {
+                    self.active = false;
+                    self.calm_ticks = 0;
+                    self.cooldown_ticks = BIND_PRESSURE_COOLDOWN_TICKS;
+                    return TrimPressure::Calm;
+                }
+                return TrimPressure::Target;
+            }
+            self.cooldown_ticks = self.cooldown_ticks.saturating_sub(1);
+            return TrimPressure::Calm;
+        };
+
+        let margin = f.budget.saturating_sub(f.used);
+        let critical_margin = f.over_budget() || margin <= CRITICAL_BUDGET_MARGIN_BYTES;
+        let critical_placed = f.used > f.base_target()
+            && placed_card_free_mb.is_some_and(|free_mb| free_mb <= CRITICAL_PLACED_FREE_MB);
+        if critical_margin || critical_placed {
+            self.active = true;
+            self.hot_ticks = BIND_PRESSURE_STREAK;
+            self.calm_ticks = 0;
+            self.cooldown_ticks = 0;
+            return TrimPressure::OverBudget;
+        }
+
+        let over = f.used > f.target();
+        if self.active {
+            if over {
+                self.calm_ticks = 0;
+                return TrimPressure::Target;
+            }
+            self.calm_ticks += 1;
+            if self.calm_ticks >= BIND_CALM_EXIT_STREAK {
+                self.active = false;
+                self.hot_ticks = 0;
+                self.calm_ticks = 0;
+                self.cooldown_ticks = BIND_PRESSURE_COOLDOWN_TICKS;
+                return TrimPressure::Calm;
+            }
+            return TrimPressure::Target;
+        }
+
+        if self.cooldown_ticks > 0 {
+            self.cooldown_ticks -= 1;
+            if !over {
+                self.hot_ticks = 0;
+            }
+            return TrimPressure::Calm;
+        }
+
+        if over {
+            self.hot_ticks += 1;
+            if self.hot_ticks >= BIND_PRESSURE_STREAK {
+                self.active = true;
+                self.calm_ticks = 0;
+                return TrimPressure::Target;
+            }
+        } else {
+            self.hot_ticks = 0;
+        }
         TrimPressure::Calm
-    } else if figures.is_some_and(|f| f.over_budget()) {
-        TrimPressure::OverBudget
-    } else {
-        TrimPressure::Target
-    };
+    }
+}
+
+fn trim_idle_bind_spares() {
+    static HYSTERESIS: Mutex<BindTrimHysteresis> = Mutex::new(BindTrimHysteresis::new());
+    let figures = crate::cardmem::figures();
+    let placed_free_mb = crate::heaps::card_free_mb()[0];
+    let pressure = HYSTERESIS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .sample(figures, placed_free_mb);
     BIND_PRESSURE.store(pressure as u8, Ordering::Relaxed);
     // Send only a pressure sample. If the worker is unavailable or busy,
     // skip the sweep, never fall back to releasing COM objects on Submit.
@@ -7756,17 +7906,17 @@ fn trim_bind_on_worker(pressure: TrimPressure) {
         return report_bind_trim();
     }
     trim_scratch(&SPARE, &ALIVE, frame, pressure);
-    if pressure != TrimPressure::Calm {
-        let removed = {
-            let mut pool = CARD_CONST_SPARE.lock().unwrap_or_else(|e| e.into_inner());
-            let before = pool.bytes;
-            let removed = pool.trim(frame);
+    let removed = {
+        let mut pool = CARD_CONST_SPARE.lock().unwrap_or_else(|e| e.into_inner());
+        let before = pool.bytes;
+        let removed = pool.trim(frame, pressure);
+        if !removed.is_empty() {
             CARD_CONST_SPARE_BYTES.store(pool.bytes, Ordering::Relaxed);
             bind_trimmed(before - pool.bytes);
-            removed
-        };
-        drop(removed);
-    }
+        }
+        removed
+    };
+    drop(removed);
     report_bind_trim();
 }
 
@@ -8014,22 +8164,29 @@ mod scratch_pool_tests {
         for (count, expected) in [(16, 0), (17, 8)] {
             let mut pool = CardConstPool::new();
             pool.give(&mut (0..count).map(|i| (i, CARD_CONST_FULL)).collect());
-            assert!(pool.trim(45).is_empty());
+            assert!(pool.trim(45, TrimPressure::OverBudget).is_empty());
             pool.last_alloc_frame = 89;
-            assert_eq!(pool.trim(90).len(), expected);
+            assert_eq!(pool.trim(90, TrimPressure::OverBudget).len(), expected);
             assert_eq!(pool.bytes, (count - expected) as u64 * CARD_CONST_FULL);
         }
+        // Soft Target pressure respects allocation cooldown even above 16 MiB.
+        let mut pool = CardConstPool::new();
+        pool.give(&mut (0..17).map(|i| (i, CARD_CONST_FULL)).collect());
+        assert!(pool.trim(45, TrimPressure::Target).is_empty());
+        pool.last_alloc_frame = 89;
+        assert!(pool.trim(90, TrimPressure::Target).is_empty());
+        assert_eq!(pool.bytes, 17 << 20);
     }
 
     #[test]
     fn pressure_trim_keeps_constants_reused_within_window() {
         let mut pool = CardConstPool::new();
         pool.give(&mut (0..16).map(|i| (i, CARD_CONST_FULL)).collect());
-        assert!(pool.trim(45).is_empty());
+        assert!(pool.trim(45, TrimPressure::OverBudget).is_empty());
         let mut hot: Vec<_> = (0..14).map(|_| (pool.take(CARD_CONST_FULL).unwrap(), CARD_CONST_FULL)).collect();
         pool.give(&mut hot);
-        assert!(pool.trim(90).is_empty());
-        assert_eq!(pool.trim(135).len(), 8);
+        assert!(pool.trim(90, TrimPressure::OverBudget).is_empty());
+        assert_eq!(pool.trim(135, TrimPressure::OverBudget).len(), 8);
     }
 
     #[test]
@@ -8075,17 +8232,121 @@ mod scratch_pool_tests {
         let pool = Mutex::new(CardConstPool::new());
         let mut returned: Vec<_> = (0..24).map(|i| (i, if i < 20 { CARD_CONST_FULL } else { CARD_CONST_FIRST })).collect();
         pool.lock().unwrap().give(&mut returned);
-        assert!(pool.lock().unwrap().trim(45).is_empty());
-        let cold = pool.lock().unwrap().trim(90);
+        assert!(pool.lock().unwrap().trim(45, TrimPressure::OverBudget).is_empty());
+        let cold = pool.lock().unwrap().trim(90, TrimPressure::OverBudget);
         assert!(pool.try_lock().is_ok());
         assert_eq!(cold, (0..8).collect::<Vec<_>>());
         let mut p = pool.lock().unwrap();
         assert_eq!(p.bytes, 13 << 20);
-        assert_eq!(p.trim(135), (8..13).collect::<Vec<_>>());
+        assert_eq!(p.trim(135, TrimPressure::OverBudget), (8..13).collect::<Vec<_>>());
         assert_eq!(p.bytes, 8 << 20);
-        assert!(p.trim(180).is_empty());
+        assert!(p.trim(180, TrimPressure::OverBudget).is_empty());
         assert_eq!(p.take(CARD_CONST_FULL), Some(19));
         assert_eq!(p.take(CARD_CONST_FIRST), Some(23));
+    }
+
+    #[test]
+    fn bind_trim_hysteresis_ignores_oscillating_pressure_and_honors_cooldown() {
+        let budget = 5263 << 20;
+        let calm = crate::cardmem::Figures { budget, system: budget, used: 4500 << 20 };
+        let over_target = crate::cardmem::Figures { budget, system: budget, used: calm.target() + (16 << 20) };
+        let mut h = BindTrimHysteresis::new();
+        // Oscillating single-tick and short pressure spikes stay Calm (even with placed_card_free_mb=12).
+        for sample in [over_target, calm, over_target, over_target, over_target, calm] {
+            assert_eq!(h.sample(Some(sample), Some(12)), TrimPressure::Calm);
+        }
+        // Sustained 4-tick pressure above target transitions to Target on tick 4.
+        for _ in 0..BIND_PRESSURE_STREAK - 1 {
+            assert_eq!(h.sample(Some(over_target), Some(12)), TrimPressure::Calm);
+        }
+        assert_eq!(h.sample(Some(over_target), Some(12)), TrimPressure::Target);
+        // Single/two-tick calm dips do not exit Target prematurely.
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Target);
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Target);
+        assert_eq!(h.sample(Some(over_target), Some(12)), TrimPressure::Target);
+        // Three consecutive calm ticks exit to Calm and arm cooldown.
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Target);
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Target);
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Calm);
+        // During cooldown + subsequent streak, non-critical pressure stays Calm.
+        for _ in 0..BIND_PRESSURE_COOLDOWN_TICKS + BIND_PRESSURE_STREAK - 1 {
+            assert_eq!(h.sample(Some(over_target), Some(12)), TrimPressure::Calm);
+        }
+        assert_eq!(h.sample(Some(over_target), Some(12)), TrimPressure::Target);
+    }
+
+    #[test]
+    fn bind_trim_hysteresis_emergency_bypass_on_critical_margin_or_placed_free() {
+        let budget = 5263 << 20;
+        let calm = crate::cardmem::Figures { budget, system: budget, used: 4500 << 20 };
+        let near_budget = crate::cardmem::Figures { budget, system: budget, used: budget - (16 << 20) };
+        let over_budget = crate::cardmem::Figures { budget, system: budget, used: budget + (1 << 20) };
+        let over_base = crate::cardmem::Figures { budget, system: budget, used: calm.base_target() + (8 << 20) };
+
+        let mut h = BindTrimHysteresis::new();
+        assert_eq!(h.sample(Some(near_budget), Some(12)), TrimPressure::OverBudget);
+
+        let mut h = BindTrimHysteresis::new();
+        assert_eq!(h.sample(Some(over_budget), Some(12)), TrimPressure::OverBudget);
+
+        // Critical placed free memory while over base_target triggers immediate emergency bypass,
+        // while 0 placed free under plenty of headroom (startup) stays Calm.
+        let mut h = BindTrimHysteresis::new();
+        assert_eq!(h.sample(Some(calm), Some(0)), TrimPressure::Calm);
+        assert_eq!(h.sample(Some(over_base), Some(4)), TrimPressure::OverBudget);
+        // Exit to Calm, then verify emergency bypass cuts straight through cooldown.
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Target);
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Target);
+        assert_eq!(h.sample(Some(calm), Some(12)), TrimPressure::Calm);
+        assert_eq!(h.sample(Some(near_budget), Some(12)), TrimPressure::OverBudget);
+    }
+
+    #[test]
+    fn spare_and_card_const_trim_resist_single_tick_target_and_respect_cooldown() {
+        // Spare: after Calm windows, a single Target pulse must not dump hot buffers.
+        let mut spare = Spare::with_budget(|_: &usize| true, true);
+        spare.give(&mut (0..8).map(|i| (i, SCRATCH_CHUNK)).collect());
+        assert_eq!(spare.card_bytes, 32 << 20);
+        assert!(spare.trim(120, TrimPressure::Calm).is_empty());
+        assert!(spare.trim(165, TrimPressure::Target).is_empty());
+        assert_eq!(spare.card_bytes, 32 << 20);
+        // Active use during the calm period resets coldness before returning to Calm.
+        let mut hot: Vec<_> = (0..8).map(|_| (spare.take(SCRATCH_CHUNK).unwrap(), SCRATCH_CHUNK)).collect();
+        spare.give(&mut hot);
+        assert!(spare.trim(285, TrimPressure::Calm).is_empty());
+        // Sustained Target trims once above 16 MiB floor, then respects TARGET_TRIM_COOLDOWN.
+        assert!(spare.trim(330, TrimPressure::Target).is_empty());
+        assert_eq!(spare.trim(375, TrimPressure::Target).len(), 4);
+        assert_eq!(spare.card_bytes, 16 << 20);
+        // Re-fill up to 24 MiB: within TARGET_TRIM_COOLDOWN (180 frames), Target stays quiet.
+        spare.give(&mut (10..12).map(|i| (i, SCRATCH_CHUNK)).collect());
+        assert_eq!(spare.card_bytes, 24 << 20);
+        assert!(spare.trim(420, TrimPressure::Target).is_empty());
+        assert!(spare.trim(510, TrimPressure::Target).is_empty());
+        // Emergency OverBudget bypasses cooldown and trims down to 8 MiB floor.
+        assert_eq!(spare.trim(555, TrimPressure::OverBudget).len(), 4);
+        assert_eq!(spare.card_bytes, 8 << 20);
+
+        // CardConstPool: Calm refreshes window without dumping; single Target pulse does not trim;
+        // sustained Target holds 16 MiB floor and respects TARGET_TRIM_COOLDOWN.
+        let mut cc = CardConstPool::new();
+        cc.give(&mut (0..24).map(|i| (i, CARD_CONST_FULL)).collect());
+        assert!(cc.trim(120, TrimPressure::Calm).is_empty());
+        assert!(cc.trim(165, TrimPressure::Target).is_empty());
+        assert_eq!(cc.bytes, 24 << 20);
+        assert!(cc.trim(285, TrimPressure::Calm).is_empty());
+        assert!(cc.trim(330, TrimPressure::Target).is_empty());
+        assert_eq!(cc.trim(375, TrimPressure::Target).len(), 8);
+        assert_eq!(cc.bytes, 16 << 20);
+        // Refill 8 MiB: within TARGET_TRIM_COOLDOWN, Target does not immediately thrash.
+        cc.give(&mut (100..108).map(|i| (i, CARD_CONST_FULL)).collect());
+        assert!(cc.trim(420, TrimPressure::Target).is_empty());
+        assert!(cc.trim(510, TrimPressure::Target).is_empty());
+        // OverBudget emergency bypasses cooldown down toward 8 MiB floor.
+        assert_eq!(cc.trim(555, TrimPressure::OverBudget).len(), 8);
+        assert_eq!(cc.bytes, 16 << 20);
+        assert_eq!(cc.trim(600, TrimPressure::OverBudget).len(), 8);
+        assert_eq!(cc.bytes, 8 << 20);
     }
 
     #[test]
