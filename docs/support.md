@@ -82,10 +82,10 @@ Measured on a GTX 1080 Ti unless noted. Other cards can behave differently.
 
 **Dim phone screen in dark rooms by day.** We can reproduce it. There is no fix yet.
 
-**Indoor light, metallic reflections and deep shadows (`ambient-live.txt`).** `engine\ambient-live.txt` is read again while the game runs, so edits apply within about half a second. The shipped file uses `ambient=6`, `gloss=1`, `gloss_day=0.12`, `specular=0`, `preset_night=1,0.01`; it includes the issue #106 metallic-reflection fix (`gloss=1` and `gloss_day=0.12`, previously `1.5` and `0`):
+**Indoor light, metallic reflections and deep shadows (`ambient-live.txt`).** `engine\ambient-live.txt` is read again while the game runs, so edits apply within about half a second. The shipped file uses `ambient=6`, `gloss=1`, `gloss_day=0.12`, `specular=0`, `preset_night=0,0.01`; it includes the issue #106 metallic-reflection fix (`gloss=1`, `gloss_day=0.12` and `preset_night=0,0.01`, previously `1.5`, `0` and `1,0.01`):
 
 - For metallic paint and wheel rims in shadow or daylight, `gloss=1` and `gloss_day=0.12` give a tighter reflection cap in dark light and let sky reflections open up in daylight. Builds before this change shipped `gloss=1.5` and `gloss_day=0`; edit the file to try the new values there.
-- For deeper shadows in unlit rooms under F10 **Night / contrast**, set the first number of `preset_night=0,0.01`. `0` turns the ambient fill off in that preset, so unlit rooms go black; with the default follow-file mode lower `ambient=` instead. `preset_night=1,0.01` remains the shipped default.
+- Under F10 **Night / contrast**, `preset_night=0,0.01` turns the ambient fill off so unlit rooms go black (deep shadows) and the metallic fix also holds at sunset and night. Set `preset_night=1,0.01` if you prefer ambient fill in unlit rooms there. In the default follow-file or Day/indoor modes the top-level `ambient=` still applies at night; lower it for deeper shadows/metallic contrast there.
 - `specular=0` is already the shipped default. Keep a copy of the original file to return to the default look.
 
 ## Before you post a report
