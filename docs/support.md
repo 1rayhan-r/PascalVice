@@ -65,6 +65,12 @@ Measured on a GTX 1080 Ti unless noted. Other cards can behave differently.
 
 **Dim phone screen in dark rooms by day.** We can reproduce it. There is no fix yet.
 
+**Indoor light, metallic reflections and deep shadows (`ambient-live.txt`).** `engine\ambient-live.txt` is read again while the game runs, so edits apply within about half a second. The shipped file uses `ambient=6`, `gloss=1`, `gloss_day=0.12`, `specular=0`, `preset_night=1,0.01`; it includes the issue #106 metallic-reflection fix (`gloss=1` and `gloss_day=0.12`, previously `1.5` and `0`):
+
+- For metallic paint and wheel rims in shadow or daylight, `gloss=1` and `gloss_day=0.12` give a tighter reflection cap in dark light and let sky reflections open up in daylight. Builds before this change shipped `gloss=1.5` and `gloss_day=0`; edit the file to try the new values there.
+- For deeper shadows in unlit rooms under F10 **Night / contrast**, set the first number of `preset_night=0,0.01`. `0` turns the ambient fill off in that preset, so unlit rooms go black; with the default follow-file mode lower `ambient=` instead. `preset_night=1,0.01` remains the shipped default.
+- `specular=0` is already the shipped default. Keep a copy of the original file to return to the default look.
+
 ## Before you post a report
 
 Opt-in **Share stats** is off by default and is not needed to submit a useful issue. Record the exact release or commit, GPU/VRAM, CPU, driver, Windows build, steps, expected/actual result, and whether the result repeats. Before posting, remove private paths, usernames, tokens, install IDs, and unrelated content. Don't attach game files, saves, proprietary shaders, binaries or full memory dumps. Use the [private reporting channel](https://github.com/CheatoOfficial/PascalVice/security/advisories/new) for software vulnerabilities.
