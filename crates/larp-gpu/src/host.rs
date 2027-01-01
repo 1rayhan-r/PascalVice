@@ -305,6 +305,12 @@ static RETIRED: Mutex<Vec<(u64, Retired)>> = Mutex::new(Vec::new());
 static RETIRED_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Submissions started and finished (waited for).
 static STARTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Tests that make a submission of their own keep STARTED > FINISHED while it
+/// runs; slab tests that rely on `retire()` dropping immediately take this too
+/// so the two cannot overlap in one test process.
+#[cfg(test)]
+pub(crate) static TEST_SUBMISSION: Mutex<()> = Mutex::new(());
+
 /// Most recent graphics-queue submission number (`crate::tickhold`).
 static LAST_GRAPHICS_FLIGHT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static FINISHED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -14879,6 +14885,7 @@ impl Host {
 
     #[cfg(test)]
     pub(crate) fn slab_test_copy(&self, from: &ID3D12Resource, to: &ID3D12Resource, len: u64) {
+        let _serial = TEST_SUBMISSION.lock().unwrap_or_else(|e| e.into_inner());
         let _guard = self.submitted.lock().unwrap();
         assert_eq!(started(), finished(), "run this test alone");
         let number = STARTED.fetch_add(1, Ordering::AcqRel) + 1;
@@ -17554,6 +17561,7 @@ impl Host {
     /// [`Host::wait_for_test`], `meanwhile` while the submission counts as running.
     #[cfg(test)]
     pub(crate) fn wait_for_test_with(&self, runs: &[&HostList], meanwhile: impl FnOnce()) {
+        let _serial = TEST_SUBMISSION.lock().unwrap_or_else(|e| e.into_inner());
         let (submitted, sent) = self.submit(runs, true, false, crate::queues::GRAPHICS, [0; 2], false, None).expect("test submission");
         drop(submitted);
         meanwhile();
@@ -17572,6 +17580,7 @@ impl Host {
     /// card is done with it. The time of the first part alone.
     #[cfg(test)]
     pub(crate) fn texture_send_for_test(&self, coalesced: bool) -> std::time::Duration {
+        let _serial = TEST_SUBMISSION.lock().unwrap_or_else(|e| e.into_inner());
         let mut submitted = self.submitted.lock().unwrap();
         let number = STARTED.fetch_add(1, Ordering::AcqRel) + 1;
         let mut prelude = PreludeSends::default();

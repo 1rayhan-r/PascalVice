@@ -9750,6 +9750,7 @@ mod prebuilt_tests {
 
     fn with_slabs(test: impl FnOnce(&ID3D12Device)) {
         let _serial = SLAB_TEST.lock().unwrap();
+        let _submissions = crate::host::TEST_SUBMISSION.lock().unwrap_or_else(|e| e.into_inner());
         let Some(device) = warp_device() else {
             eprintln!("no WARP device: structure lease test skipped");
             return;
@@ -10157,7 +10158,11 @@ mod prebuilt_tests {
             let previous = AtomicU64::new(0);
             assert!(take_stale_tables(&cache, current, &previous).is_none());
             let retired = take_stale_tables(&cache, current, &previous).unwrap();
-            crate::host::retire(retired);
+            // Other host tests share the global submission counters in this
+            // test process, so host::retire may defer here; dropping the stale
+            // tables directly keeps this slab test deterministic (no GPU
+            // submissions are open in this test).
+            drop(retired);
             assert!(old.upgrade().is_some());
             let before = memory().leased;
             drop(recording);
