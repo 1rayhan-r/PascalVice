@@ -4,9 +4,43 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
-## Unreleased (after 0.9.24)
+## Unreleased (after 0.9.25)
 
-Merged into `main` since 0.9.24; no release has been built from these yet.
+Merged into `main` since 0.9.25; no release has been built from these yet.
+
+**Pending drafts — not merged, not in a release**
+
+- Legacy resource barriers for devices without enhanced barriers (draft PR #36): RX 580 reached the world with legacy
+  barrier translation; in testing and not merged.
+- CPU floor beyond AVX1 (draft PR #41): a baseline x86-64 engine (`vodka-v1.exe`), `--target core2` translation to
+  SSE4.1/SSSE3/SSE2 images for Core 2 and older CPUs, and launcher/loader selection. Native instruction tests and a
+  Bochs CPU-model smoke test pass; the in-game Core 2 run has not been done.
+- Launcher presets and hardware-aware Auto (draft PR #44): a Preset row with Auto (this PC), Potato (60 shown), Low,
+  Balanced, Quality, Ultra and Custom; `cargo test -p vice` passes and the built window was driven through its preset
+  and row-edit paths with Win32 messages. Not merged or tested in a release package.
+- FL 11_0 device creation fallback (draft PR #45): when `D3D12CreateDevice` at FL 12_0 fails, the host retries at
+  FL 11_0 before refusing; the Shader Model 6.6 and enhanced-barrier checks are unchanged. WARP tests pass; not yet run
+  on a Maxwell 1 card (GTX 750 Ti), and no compatibility claim is made.
+- High-end PC scaling (draft PRs #49, #50, #51): larger kept-mip, inflate and DStorage cache tiers plus an opt-in
+  `VICE_CONSOLE=series-x` test override (PR #49, with optional tuning notes in `docs/support.md`); engine worker scaling
+  on 16+ logical CPUs / 32 GiB+ RAM instead of the launcher's 4/4/2 pins (PR #50); and 1440p/2160p Auto resolution
+  suggestions clamped to the screen (PR #51, coordinated with PR #44's presets). Unit tests pass; GPU validation pending.
+  Not merged, not in a release.
+- Phone-screen floor gate fix (draft PR #71): applies `LARP_PHONE_FLOOR = 1` under the default Night lighting =
+  Correct; unit tests pass, retest built and running in the test package.
+- Phone lux diagnostic (draft PR #72): opt-in `LARP_LOG_PHONE_LUX=1` logs the title's lux buffer `[L, 1/L, 8, 1/8]`
+  every 5 s with the floor and emissive boost ratios and a one-time used-binding list. Off by default; unit tests pass
+  and GPU-tested in game (L 256 outdoors at noon, 13.6 in the motel room). Not merged, not in a release.
+- Launcher frame-generation labels (draft PR #69): 3x/4x choices read Intel Arc XeSS where available and the launcher
+  warns when the chosen Frame generator caps at 2x; unit tests and a Win32-driven UI check pass. Not merged.
+- XeSS frame generation 3x/4x off Intel Arc (draft PR #63): unlock and pacing work, not live-tested. Not merged.
+- Mesh and draw recording optimizations for low-core and high-core CPUs (draft PR #61): tests pass, GPU validation
+  pending. Not merged.
+- HDD storage guidance for late textures (docs PR #62): player guide addition, awaiting merge.
+- Repository moderation guard for malware lures and prompt injection (draft PR #54): deterministic scanner with unit
+  tests; not enabled and not merged.
+
+## 0.9.25 (1 January 2027)
 
 **Added**
 
@@ -19,7 +53,8 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   while keeping the total VRAM used, target and budget. Off by default. (#38)
 - Opt-in `LARP_PHONE_FLOOR = 1` (also `on` or `true`) enables a constant 1/24 emissive floor on the phone-screen path,
   adapted from deVIant-2 0.4.6 (`73131f82`). Off by default; default shader output is unchanged, and day, indoor and
-  night comparisons with it enabled are still to do. (#64)
+  night comparisons with it enabled are still to do. Under the default Night lighting = Correct it needs the
+  draft gate fix in PR #71. (#64)
 
 **Changed**
 
@@ -29,6 +64,7 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
   Ray Reconstruction and Streamline code skip their mutex after their first 16 (or 24/64) entries (#73, #75-#77, #80);
   the `LARP_AMBIENT` and `LARP_AMBIENT_SPECULAR` cells are lock-free atomics (#78); the mip pacing job list uses a
   stack array and the title-fix log throttle an `AtomicU64` (#79). No behavior change besides the capped log lists.
+- Repository: restored the old PascalVODKA anti-malware comment guard and issue-log check GitHub Actions (#84).
 
 **Fixed**
 
@@ -58,25 +94,6 @@ Merged into `main` since 0.9.24; no release has been built from these yet.
 - README showcase refresh: animated banner, feature panels, GIF demos, hardware floor board and an **In the lab** status table covering unreleased work and open draft PRs. (#43)
 - README and guide infographics: centered showcase/buttons plus new setup, tuning, lab, CPU-fallback, benchmark, support and contributor diagrams across README and the player/developer docs. (#55)
 - PARITY.md records that all 21 `Package` licence paths in THIRD-PARTY-NOTICES.txt are present in the 0.9.24 package; Fermi/older-GPU and pre-SSE4.1 CPU status notes updated. (#53, #55)
-
-**Pending drafts — not merged, not in a release**
-
-- Legacy resource barriers for devices without enhanced barriers (draft PR #36): RX 580 reached the world with legacy
-  barrier translation; in testing and not merged.
-- CPU floor beyond AVX1 (draft PR #41): a baseline x86-64 engine (`vodka-v1.exe`), `--target core2` translation to
-  SSE4.1/SSSE3/SSE2 images for Core 2 and older CPUs, and launcher/loader selection. Native instruction tests and a
-  Bochs CPU-model smoke test pass; the in-game Core 2 run has not been done.
-- Launcher presets and hardware-aware Auto (draft PR #44): a Preset row with Auto (this PC), Potato (60 shown), Low,
-  Balanced, Quality, Ultra and Custom; `cargo test -p vice` passes and the built window was driven through its preset
-  and row-edit paths with Win32 messages. Not merged or tested in a release package.
-- FL 11_0 device creation fallback (draft PR #45): when `D3D12CreateDevice` at FL 12_0 fails, the host retries at
-  FL 11_0 before refusing; the Shader Model 6.6 and enhanced-barrier checks are unchanged. WARP tests pass; not yet run
-  on a Maxwell 1 card (GTX 750 Ti), and no compatibility claim is made.
-- High-end PC scaling (draft PRs #49, #50, #51): larger kept-mip, inflate and DStorage cache tiers plus an opt-in
-  `VICE_CONSOLE=series-x` test override (PR #49, with optional tuning notes in `docs/support.md`); engine worker scaling
-  on 16+ logical CPUs / 32 GiB+ RAM instead of the launcher's 4/4/2 pins (PR #50); and 1440p/2160p Auto resolution
-  suggestions clamped to the screen (PR #51, coordinated with PR #44's presets). Unit tests pass; GPU validation pending.
-  Not merged, not in a release.
 
 ## 0.9.24 (31 December 2026)
 
