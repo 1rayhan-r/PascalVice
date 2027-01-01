@@ -10,7 +10,7 @@ Merged into `main` since 0.9.26; no release has been built from these yet.
 
 **Changed**
 
-- CPU-side hot-path lock fast paths and worker scaling: on 16+ logical CPUs with at least 32 GiB RAM the launcher now leaves startup/preload/in-world worker counts to the engine instead of pinning 4/4/2, while explicit `vice.ini` switches still override (#50); lock-free empty fast paths for descriptor `WAITING`/`MADE_LATE`/`STATED_LATE` (#113), texevents `OBJECT_UPLOADS` (#114), shadow `SNAPS` (#115) and host `RETIRED` bury (#116); xasync `CALLS` is an `RwLock` with an atomic empty fast path (#117); audio coprocessor `SEEN` is an `AtomicU64` (#118). Unit-tested; no in-game speedup claim yet.
+- CPU-side hot-path lock fast paths and worker scaling: on 16+ logical CPUs with at least 32 GiB RAM the launcher now leaves startup/preload/in-world worker counts to the engine instead of pinning 4/4/2, while explicit `vice.ini` switches still override (#50); lock-free empty fast paths for descriptor `WAITING`/`MADE_LATE`/`STATED_LATE` (#113), texevents `OBJECT_UPLOADS` (#114), shadow `SNAPS` (#115) and host `RETIRED` bury (#116); xasync `CALLS` is an `RwLock` with an atomic empty fast path (#117); audio coprocessor `SEEN` is an `AtomicU64` (#118); the list `SPARE_STATES` mutex has an `AtomicUsize` empty/full hint (#121). Unit-tested; no in-game speedup claim yet.
 
 **Pending drafts - not merged, not in a release**
 
