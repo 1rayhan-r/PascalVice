@@ -12146,13 +12146,24 @@ fn recheck_plan() -> bool {
 /// done on the card if it is not.
 #[cfg(feature = "diagnostics")]
 fn say_blocked_copy(list: &HostList, dst: usize, src: usize, len: usize, by_copy: &[(usize, usize, usize)], why: Option<&str>) {
+    static SAID_FULL: AtomicBool = AtomicBool::new(false);
+    if SAID_FULL.load(Ordering::Relaxed) {
+        return;
+    }
     static SAID: Mutex<Vec<(usize, usize, usize)>> = Mutex::new(Vec::new());
     {
         let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
-        if said.len() >= 24 || said.contains(&(dst, src, len)) {
+        if said.len() >= 24 {
+            SAID_FULL.store(true, Ordering::Relaxed);
+            return;
+        }
+        if said.contains(&(dst, src, len)) {
             return;
         }
         said.push((dst, src, len));
+        if said.len() >= 24 {
+            SAID_FULL.store(true, Ordering::Relaxed);
+        }
     }
     let span = |at: usize| crate::shadow::find(at as u64, len as u64).map(|c| {
         let (a, n) = c.span();
@@ -12186,14 +12197,25 @@ fn say_blocked_copy(list: &HostList, dst: usize, src: usize, len: usize, by_copy
 /// copy's shaders write (the first 24 copies and ranges).
 #[cfg(feature = "diagnostics")]
 fn say_blocked_refresh(copy: &crate::shadow::Shadow, from: usize, to: usize, by_copy: &[(usize, usize, usize)], why: Option<&str>) {
+    static SAID_FULL: AtomicBool = AtomicBool::new(false);
+    if SAID_FULL.load(Ordering::Relaxed) {
+        return;
+    }
     static SAID: Mutex<Vec<(u64, usize, usize)>> = Mutex::new(Vec::new());
     let (start, n) = copy.span();
     {
         let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
-        if said.len() >= 24 || said.contains(&(start, from, to)) {
+        if said.len() >= 24 {
+            SAID_FULL.store(true, Ordering::Relaxed);
+            return;
+        }
+        if said.contains(&(start, from, to)) {
             return;
         }
         said.push((start, from, to));
+        if said.len() >= 24 {
+            SAID_FULL.store(true, Ordering::Relaxed);
+        }
     }
     let met: Vec<String> = by_copy
         .iter()
@@ -21990,16 +22012,24 @@ fn read_sparse(src: *const u8, dst: *mut u8, len: usize) {
         // beside title memory), said once per region.
         #[cfg(feature = "diagnostics")]
         if info.State == MEM_COMMIT && info.Protect & windows_sys::Win32::System::Memory::PAGE_GUARD != 0 {
-            static SAID: Mutex<Vec<usize>> = Mutex::new(Vec::new());
-            let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
-            if said.len() < 64 && !said.contains(&(info.AllocationBase as usize)) {
-                said.push(info.AllocationBase as usize);
-                tracing::debug!(
-                    copy = format_args!("{:#x}+{:#x}", src as usize, len),
-                    region = format_args!("{:#x}+{:#x}", info.BaseAddress as usize, info.RegionSize),
-                    allocation = format_args!("{:#x}", info.AllocationBase as usize),
-                    "title memory copies: a copy spans a guard page, read as zeros (said once per region, the first 64)"
-                );
+            static SAID_FULL: AtomicBool = AtomicBool::new(false);
+            if !SAID_FULL.load(Ordering::Relaxed) {
+                static SAID: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+                let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+                if said.len() >= 64 {
+                    SAID_FULL.store(true, Ordering::Relaxed);
+                } else if !said.contains(&(info.AllocationBase as usize)) {
+                    said.push(info.AllocationBase as usize);
+                    if said.len() >= 64 {
+                        SAID_FULL.store(true, Ordering::Relaxed);
+                    }
+                    tracing::debug!(
+                        copy = format_args!("{:#x}+{:#x}", src as usize, len),
+                        region = format_args!("{:#x}+{:#x}", info.BaseAddress as usize, info.RegionSize),
+                        allocation = format_args!("{:#x}", info.AllocationBase as usize),
+                        "title memory copies: a copy spans a guard page, read as zeros (said once per region, the first 64)"
+                    );
+                }
             }
         }
         // A guard page (a thread's stack beside title memory)
@@ -24598,10 +24628,21 @@ fn record_present(result: windows::core::HRESULT, count: impl FnOnce()) {
         count();
         return;
     }
+    static SAID_FULL: AtomicBool = AtomicBool::new(false);
+    if SAID_FULL.load(Ordering::Relaxed) {
+        return;
+    }
     static SAID: Mutex<Vec<i32>> = Mutex::new(Vec::new());
     let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if said.len() >= 16 {
+        SAID_FULL.store(true, Ordering::Relaxed);
+        return;
+    }
     if !said.contains(&result.0) {
         said.push(result.0);
+        if said.len() >= 16 {
+            SAID_FULL.store(true, Ordering::Relaxed);
+        }
         tracing::warn!(
             result = format_args!("{:#010x}", result.0 as u32),
             message = %result.message(),
