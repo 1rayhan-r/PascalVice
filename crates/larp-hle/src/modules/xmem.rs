@@ -1154,6 +1154,24 @@ fn shown_already(physical: &Physical, base: usize, pages: &[usize]) -> bool {
     })
 }
 
+const SCATTER_STACK_LIMIT: usize = 256;
+
+thread_local! {
+    static SCATTER_SHOWN_SCRATCH: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn with_scatter_shown_scratch<R>(n: usize, f: impl FnOnce(&mut [bool]) -> R) -> R {
+    if n <= SCATTER_STACK_LIMIT {
+        let mut stack = [false; SCATTER_STACK_LIMIT];
+        return f(&mut stack[..n]);
+    }
+    SCATTER_SHOWN_SCRATCH.with_borrow_mut(|scratch| {
+        scratch.clear();
+        scratch.resize(n, false);
+        f(&mut scratch[..n])
+    })
+}
+
 /// One page at each address; null `pages`, or a page number 0, unmaps
 /// (the title passes 0 for addresses to clear).
 pub extern "system" fn XMemMapPhysicalPagesScatter(
@@ -1212,38 +1230,41 @@ pub extern "system" fn XMemMapPhysicalPagesScatter(
     // Pages shown already where the title maps them stay out of the runs
     // (a run with one of them inside would be taken away and mapped again
     // whole, a gap over a page that does not change).
-    let shown: Vec<bool> = {
-        let physical = physical();
-        (0..n)
-            .map(|i| {
-                // SAFETY: inside the title's `n` pages.
-                !clear(i) && shown_already(&physical, address(i) as usize, unsafe { std::slice::from_raw_parts(pages.add(i), 1) })
-            })
-            .collect()
-    };
-    let mut i = 0;
-    while i < n {
-        if shown[i] {
-            larp_gpu::mapping_note(3, 1);
-            i += 1;
-            continue;
-        }
-        let mut run = 1;
-        while i + run < n
-            && !shown[i + run]
-            && physical_mapping_end(address(i) as usize, run) == Some(address(i + run) as usize)
-            && clear(i + run) == clear(i)
+    with_scatter_shown_scratch(n, |shown| {
         {
-            run += 1;
+            let physical = physical();
+            for (i, slot) in shown.iter_mut().enumerate() {
+                // SAFETY: inside the title's `n` pages.
+                *slot = !clear(i)
+                    && shown_already(&physical, address(i) as usize, unsafe {
+                        std::slice::from_raw_parts(pages.add(i), 1)
+                    });
+            }
         }
-        // SAFETY: inside the title's `n` pages.
-        let page = if clear(i) { std::ptr::null() } else { unsafe { pages.add(i) } };
-        if XMemMapPhysicalPages(address(i), run, page).is_null() {
-            return 0;
+        let mut i = 0;
+        while i < n {
+            if shown[i] {
+                larp_gpu::mapping_note(3, 1);
+                i += 1;
+                continue;
+            }
+            let mut run = 1;
+            while i + run < n
+                && !shown[i + run]
+                && physical_mapping_end(address(i) as usize, run) == Some(address(i + run) as usize)
+                && clear(i + run) == clear(i)
+            {
+                run += 1;
+            }
+            // SAFETY: inside the title's `n` pages.
+            let page = if clear(i) { std::ptr::null() } else { unsafe { pages.add(i) } };
+            if XMemMapPhysicalPages(address(i), run, page).is_null() {
+                return 0;
+            }
+            i += run;
         }
-        i += run;
-    }
-    1
+        1
+    })
 }
 
 /// The most a view grows to by joining its neighbours ([`map_joined`]). A
@@ -1949,6 +1970,124 @@ mod joined_mapping_tests {
             assert_eq!(XMemMapPhysicalPages(at(12), 0, std::ptr::null()), at(12));
             assert_eq!(XMemMapPhysicalPages(at(12), 2, std::ptr::null()), at(12));
             assert_eq!(XMemMapPhysicalPagesScatter(addresses.as_ptr(), addresses.len(), pages), 1);
+        }
+    }
+
+    #[test]
+    fn scatter_scratch_uses_stack_up_to_256_and_reuses_tls_above() {
+        std::thread::spawn(|| {
+            assert_eq!(SCATTER_SHOWN_SCRATCH.with_borrow(|s| s.capacity()), 0);
+            for n in [1usize, 256] {
+                with_scatter_shown_scratch(n, |shown| {
+                    assert_eq!(shown.len(), n);
+                    assert!(shown.iter().all(|&b| !b));
+                    shown.fill(true);
+                });
+                assert_eq!(SCATTER_SHOWN_SCRATCH.with_borrow(|s| s.capacity()), 0);
+            }
+
+            with_scatter_shown_scratch(512, |shown| {
+                assert_eq!(shown.len(), 512);
+                assert!(shown.iter().all(|&b| !b));
+                shown.fill(true);
+            });
+            let (ptr, cap) = SCATTER_SHOWN_SCRATCH.with_borrow(|s| (s.as_ptr() as usize, s.capacity()));
+            assert!(cap >= 512);
+
+            // A second >256 call reuses the TLS buffer and resets all entries to false.
+            with_scatter_shown_scratch(512, |shown| {
+                assert_eq!(shown.len(), 512);
+                assert!(shown.iter().all(|&b| !b));
+            });
+            let (ptr2, cap2) = SCATTER_SHOWN_SCRATCH.with_borrow(|s| (s.as_ptr() as usize, s.capacity()));
+            assert_eq!((ptr2, cap2), (ptr, cap));
+        })
+        .join()
+        .unwrap();
+    }
+
+    #[test]
+    fn scatter_handles_1_256_and_512_pages() {
+        for n in [1usize, 256, 512] {
+            let addresses: Vec<*mut c_void> = (0..n).map(|i| ((2000 + i * 2) * PAGE) as *mut c_void).collect();
+            let zeros = vec![0usize; n];
+            assert_eq!(XMemMapPhysicalPagesScatter(addresses.as_ptr(), n, std::ptr::null()), 1);
+            assert_eq!(XMemMapPhysicalPagesScatter(addresses.as_ptr(), n, zeros.as_ptr()), 1);
+        }
+
+        // Also exercise mapped + shown-already + unmapped paths for n = 1, 256, 512.
+        #[cfg(windows)]
+        for n in [1usize, 256, 512] {
+            let mut count = n;
+            let mut pages = vec![0usize; n];
+            assert_eq!(XMemAllocatePhysicalPages(0, &mut count, pages.as_mut_ptr()), 1);
+            assert_eq!(count, n);
+
+            // SAFETY: reserves a placeholder range of `n * PAGE` bytes.
+            let base = unsafe {
+                VirtualAlloc2(
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                    n * PAGE,
+                    MEM_RESERVE | MEM_RESERVE_PLACEHOLDER,
+                    PAGE_NOACCESS,
+                    std::ptr::null_mut(),
+                    0,
+                )
+            } as usize;
+            assert_ne!(base, 0);
+
+            struct Guard {
+                base: usize,
+                len: usize,
+                pages: Vec<usize>,
+            }
+            impl Drop for Guard {
+                fn drop(&mut self) {
+                    larp_gpu::title_memory_view_again(self.base, self.len);
+                    let mut at = self.base;
+                    while at < self.base + self.len {
+                        // SAFETY: query and release our own test reservation/views.
+                        let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+                        let got = unsafe {
+                            VirtualQueryEx(
+                                GetCurrentProcess(),
+                                at as *const c_void,
+                                &mut info,
+                                size_of::<MEMORY_BASIC_INFORMATION>(),
+                            )
+                        };
+                        if got == 0 || info.RegionSize == 0 {
+                            break;
+                        }
+                        unsafe {
+                            if info.Type == windows_sys::Win32::System::Memory::MEM_MAPPED {
+                                UnmapViewOfFile2(
+                                    GetCurrentProcess(),
+                                    MEMORY_MAPPED_VIEW_ADDRESS { Value: at as *mut c_void },
+                                    0,
+                                );
+                            } else {
+                                VirtualFree(at as *mut c_void, 0, MEM_RELEASE);
+                            }
+                        }
+                        at += info.RegionSize;
+                    }
+                    XMemFreePhysicalPages(self.pages.len(), self.pages.as_ptr());
+                }
+            }
+            let _guard = Guard {
+                base,
+                len: n * PAGE,
+                pages: pages.clone(),
+            };
+
+            let addresses: Vec<*mut c_void> = (0..n).map(|i| (base + i * PAGE) as *mut c_void).collect();
+            assert_eq!(XMemMapPhysicalPagesScatter(addresses.as_ptr(), n, pages.as_ptr()), 1);
+            // Second call exercises `shown_already` across all `n` entries.
+            assert_eq!(XMemMapPhysicalPagesScatter(addresses.as_ptr(), n, pages.as_ptr()), 1);
+            // Clear all `n` pages.
+            assert_eq!(XMemMapPhysicalPagesScatter(addresses.as_ptr(), n, std::ptr::null()), 1);
         }
     }
 
