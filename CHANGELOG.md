@@ -11,6 +11,7 @@ Merged into `main` since 0.9.25; no release has been built from these yet.
 **Fixed**
 
 - `larp-gpu` release builds compile again after the `built_made_matches_slots` cfg gate fix (#88, for #87).
+- Shipped `ambient-live.txt` now uses `gloss=1` and `gloss_day=0.12` (was `1.5` and `0`) so metallic paint and wheel rims keep sky reflections in daylight and contrast in shadow/night (issue #106 comparison captures). `specular=0` and the other values are unchanged; `preset_night=1,0.01` stays the shipped default for F10 **Night / contrast** (the issue's `0,0.01` for black unlit rooms is documented as an optional user edit).
 
 **Changed**
 
