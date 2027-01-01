@@ -302,6 +302,7 @@ unsafe impl Sync for Host {}
 /// runs a submission: freeing there is a GPU page fault on the freed
 /// texture (a device hang).
 static RETIRED: Mutex<Vec<(u64, Retired)>> = Mutex::new(Vec::new());
+static RETIRED_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Submissions started and finished (waited for).
 static STARTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Most recent graphics-queue submission number (`crate::tickhold`).
@@ -2636,6 +2637,7 @@ pub(crate) fn retire<T: 'static>(object: T) {
         if started > finished() {
             RETIREMENTS[1].fetch_add(1, Ordering::Relaxed);
             retired.push((started, Retired(Box::new(object))));
+            RETIRED_PENDING.store(true, Ordering::Release);
             return;
         }
     }
@@ -2655,15 +2657,25 @@ pub(crate) fn retire<T: 'static>(object: T) {
 /// Drops what waited for submissions up to `finished`.
 fn bury(finished: u64) {
     sweepfree::bury(finished);
+    if !RETIRED_PENDING.load(Ordering::Acquire) {
+        return;
+    }
     let done: Vec<(u64, Retired)> = {
         let mut retired = RETIRED.lock().unwrap_or_else(|e| e.into_inner());
         if retired.is_empty() {
+            RETIRED_PENDING.store(false, Ordering::Release);
+            return;
+        }
+        if !retired.iter().any(|(at, _)| *at <= finished) {
             return;
         }
         let (done, keep) = std::mem::take(&mut *retired)
             .into_iter()
             .partition(|(at, _)| *at <= finished);
         *retired = keep;
+        if retired.is_empty() {
+            RETIRED_PENDING.store(false, Ordering::Release);
+        }
         done
     };
     drop_retired(done.into_iter().map(|(_, object)| object));
