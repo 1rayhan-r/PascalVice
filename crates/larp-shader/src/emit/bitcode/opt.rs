@@ -50,7 +50,7 @@
 //! Which passes run is `emit::shader_opt()` (`LARP_SHADER_OPT`), part of
 //! the translation and so of the shader cache's key.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
 use super::{
@@ -15805,7 +15805,7 @@ mod tests {
             fast_fp: false,
         };
         let mut set = InstSet::default();
-        let mut ref_map: HashMap<RefKey, V> = HashMap::new();
+        let mut ref_map: std::collections::HashMap<RefKey, V> = std::collections::HashMap::new();
         let mut active: Vec<(u64, u32, RefKey)> = Vec::new();
         let mut rng = 0x9e37_79b9_7f4a_7c15u64;
         let mut next = || {
