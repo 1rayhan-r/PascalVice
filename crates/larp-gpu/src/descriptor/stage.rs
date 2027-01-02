@@ -419,7 +419,7 @@ struct SetInner {
 static SETS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 static SERIALS: AtomicU64 = AtomicU64::new(1);
 /// The sets not ended: what a change looks through ([`changed`]).
-static OPEN_SETS: Mutex<Vec<Weak<FrameSet>>> = Mutex::new(Vec::new());
+static OPEN_SETS: RwLock<Vec<Weak<FrameSet>>> = RwLock::new(Vec::new());
 /// The memory every set's views lie in, since the start: from the lowest
 /// start to the highest end. A change outside it looks through no set
 /// ([`changed`]).
@@ -434,7 +434,7 @@ impl FrameSet {
             filter: RangeFilter::new(),
             inner: Mutex::default(),
         });
-        let mut open = OPEN_SETS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut open = OPEN_SETS.write().unwrap_or_else(|e| e.into_inner());
         open.retain(|s| s.strong_count() > 0);
         open.push(Arc::downgrade(&set));
         set
@@ -935,7 +935,7 @@ fn invalidate(ranges: impl Iterator<Item = (u64, u64)> + Clone, buffer: bool) {
     let mut stack_len = 0usize;
     let mut spill: Vec<Arc<FrameSet>> = Vec::new();
     {
-        let open = OPEN_SETS.lock().unwrap_or_else(|e| e.into_inner());
+        let open = OPEN_SETS.read().unwrap_or_else(|e| e.into_inner());
         for weak in open.iter() {
             if let Some(set) = weak.upgrade() {
                 if stack_len < stack_sets.len() {
@@ -3677,7 +3677,7 @@ pub(crate) fn line(frames: f64) {
     let [alive, _, given_back, given] = SETS.each_ref().map(|n| n.load(Relaxed));
     let held: usize = {
         let open: Vec<Arc<FrameSet>> =
-            OPEN_SETS.lock().unwrap_or_else(|e| e.into_inner()).iter().filter_map(Weak::upgrade).collect();
+            OPEN_SETS.read().unwrap_or_else(|e| e.into_inner()).iter().filter_map(Weak::upgrade).collect();
         open.iter().map(|set| set.len()).sum()
     };
     tracing::debug!(
