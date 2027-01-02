@@ -20,6 +20,8 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 - The launcher updater now preserves an existing destination folder if it appears while a release is being staged.
 - The launcher updater checks the free space on its drive before downloading and says how much an update needs, instead of stopping partway on a full drive (#120).
 - The launcher updater removes the temporary folder of an earlier update that was cut off, for example by a power cut, once it is a day old (#120).
+- Split texture barriers keep their `SPLIT` half alone when the engine widens them for copies; it used to add a copy stage, which D3D12 does not allow. Ported from Tequila (BUZZARDGTA, recompdev#620). Not linked to a particular report.
+- A thread that waits for a fence without an event no longer misses its signal when the same batch also sets the fence back. Ported from Tequila (BUZZARDGTA, recompdev#624). Not linked to a particular report.
 
 **Pending drafts - not merged, not in a release**
 
