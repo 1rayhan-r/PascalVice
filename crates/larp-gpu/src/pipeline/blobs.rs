@@ -380,11 +380,11 @@ fn parse_hex<const N: usize>(hex: &str) -> Option<[u8; N]> {
 
 /// The 256 pipeline key prefixes. The scan records candidate files from
 /// directory metadata; a normal load verifies the header and payload hash.
-struct DiskIndex([RwLock<HashSet<[u8; 16]>>; 256]);
+struct DiskIndex([RwLock<crate::host::FastSet<[u8; 16]>>; 256]);
 
 impl DiskIndex {
     fn scan(dir: &Path) -> Self {
-        let index = Self(std::array::from_fn(|_| RwLock::new(HashSet::new())));
+        let index = Self(std::array::from_fn(|_| RwLock::new(crate::host::FastSet::default())));
         let Ok(entries) = std::fs::read_dir(dir) else {
             return index;
         };
