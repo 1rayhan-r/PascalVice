@@ -20,6 +20,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 - The pipeline manifest and the shader cache clean-up use FxHash collections (#248). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 - The kept-texture store, texture maintenance and the host-object counter use FxHash collections (#249, #250). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 - The cross-queue fence slot set is read under a shared lock (#255), and object names are no longer decoded when they are neither kept nor traced (#258). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- The null-view counters and the ray tracing prebuild memo use the shared fast hasher (#260, #261). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 
 **Fixed**
 
