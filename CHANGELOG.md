@@ -10,7 +10,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 
 **Changed**
 
-- Shader structuring, wave-uniformity analysis, spill rewrite, bitcode optimization, lane pairing, lowering hot maps/sets and value-use instruction indexes use the fixed-seed FxHash collections (#177-#183, #186, #187). Unit-tested (`larp-shader` 359 passed); no in-game speedup claim yet.
+- Shader structuring, wave-uniformity analysis, spill rewrite, bitcode optimization, lane pairing, lowering hot maps/sets value-use instruction indexes and loop-latch planning use the fixed-seed FxHash collections (#177-#183, #186, #187, #190). Unit-tested (`larp-shader` 359 passed); no in-game speedup claim yet.
 
 **Pending drafts - not merged, not in a release**
 
