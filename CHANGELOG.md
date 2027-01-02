@@ -8,6 +8,10 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 Merged into `main` since 0.9.27; no release has been built from these yet.
 
+**Changed**
+
+- Shader structuring, wave-uniformity analysis, spill rewrite, bitcode optimization, lane pairing and lowering hot maps/sets use the fixed-seed FxHash collections (#177-#183). Unit-tested (`larp-shader` 359 passed); no in-game speedup claim yet.
+
 **Pending drafts - not merged, not in a release**
 
 - Legacy resource barriers for devices without enhanced barriers (draft PR #36): RX 580 reached the world with legacy
