@@ -19,6 +19,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 
 - Faster hash collections now cover shader half-view analysis (#220), GPU copyback (#223), and page and heap tracking (#224). Shader and GPU library suites passed. In-game performance is unmeasured.
 - DirectStorage scheduling, streaming diagnostics, and the async call registry use FxHash collections (#226–#228). The HLE library suite passed 845 tests, with 7 ignored.
+- The inline ray-tracing variant cache answers repeated lookups without an exclusive lock and uses FxHash (#233). The GPU library suite passed; no speedup measured.
 
 **Fixed**
 
