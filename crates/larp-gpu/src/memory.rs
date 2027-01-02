@@ -37,7 +37,7 @@
 //! bytes are compared on the CPU afterwards, as for any unordered access
 //! view): a dirty-page mask written by the shader would bound both.
 
-use std::collections::HashMap;
+use crate::host::{FastMap, FastSet};
 use std::sync::{Arc, Mutex};
 
 use larp_shader::emit::{MEMORY_FAULTS, MEMORY_PAGES};
@@ -73,7 +73,7 @@ struct Memory {
     copies: Vec<Option<Numbered>>,
     /// Numbered copies by their `Arc` (its address while numbered) and
     /// section ([`Numbered::section`]; `u64::MAX` for a whole copy).
-    by_shadow: HashMap<(usize, u64), u32>,
+    by_shadow: FastMap<(usize, u64), u32>,
     /// Numbers given back, free.
     free: Vec<u32>,
     /// Numbers handed out so far: each hand-out's id (`Numbered::id`).
@@ -81,13 +81,13 @@ struct Memory {
     /// Per host view heap (by address): the first slot of its run, the
     /// hand-out whose view each slot shows (0: the null view), and
     /// `handed` when the run was last brought up to date.
-    heaps: HashMap<usize, HeapRun>,
+    heaps: FastMap<usize, HeapRun>,
     /// The frame the faults were last read in.
     frame: u64,
     /// The frame now, for `Numbered::used`.
     now: u64,
     /// Pages asked for this frame that are not the title's memory.
-    refused: std::collections::HashSet<u64>,
+    refused: FastSet<u64>,
 }
 
 /// A numbered copy.
@@ -247,10 +247,10 @@ impl Memory {
             entries: vec![0; dwords as usize],
             faults,
             copies: Vec::new(),
-            by_shadow: HashMap::new(),
+            by_shadow: FastMap::default(),
             free: Vec::new(),
             handed: 0,
-            heaps: HashMap::new(),
+            heaps: FastMap::default(),
             frame: u64::MAX,
             now: crate::frame::current(),
             refused: Default::default(),
@@ -299,7 +299,7 @@ impl Memory {
             // Once per page: what the page is, and the nearest title buffer,
             // so a page that never gets a copy can be told apart (a texture's
             // memory, or a buffer that starts or ends inside the page).
-            static SEEN: std::sync::Mutex<Option<std::collections::HashSet<u64>>> = std::sync::Mutex::new(None);
+            static SEEN: std::sync::Mutex<Option<FastSet<u64>>> = std::sync::Mutex::new(None);
             let first_time = SEEN.lock().map_or(false, |mut s| s.get_or_insert_with(Default::default).insert(page));
             if first_time {
                 let span = |s: Option<Arc<Shadow>>| s.map(|s| { let (f, l) = s.span(); format!("{f:#x}+{l:#x}") });
