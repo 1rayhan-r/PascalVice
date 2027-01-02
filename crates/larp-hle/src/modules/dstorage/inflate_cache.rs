@@ -92,7 +92,7 @@ impl Shard {
     /// forgotten early: that block is decoded once more before it is kept.
     fn asked_before(&mut self, key: &Key) -> bool {
         use std::hash::{Hash, Hasher};
-        let mut hasher = FxHasher::default();
+        let mut hasher = std::hash::DefaultHasher::new();
         key.hash(&mut hasher);
         // (Never 0, an empty place.)
         let mark = hasher.finish() | 1 << 63;
