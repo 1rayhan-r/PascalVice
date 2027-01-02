@@ -11153,6 +11153,7 @@ impl State {
             list.bump_indirect_epoch();
         }
         crate::barriers::before_dispatch(list);
+        crate::barriers::audit_compute_write(list, "compute dispatch");
         match p.group_base {
             Some((param, dword)) if x > crate::indirect::PART => {
                 // More than the host runs in one dimension: in parts.
@@ -17701,6 +17702,7 @@ impl State {
         // SAFETY: an open list with everything set; the scratch buffer and
         // host copies are kept alive by the list, and the signature is cached on `self.last_sig`.
         let signature = &self.last_sig.2.as_ref().unwrap().0;
+        crate::barriers::audit_indirect(list, exec_kind, exec_stride, max, arguments, len, offset);
         if let Some((param, dword)) = parts {
             // USER_GROUP_BASE is bound as zero. This signature only
             // dispatches and cannot change any root argument. Restoring
@@ -17729,6 +17731,9 @@ impl State {
                     signature, max, bounded, at, count.map(|(buffer, _)| buffer), count.map_or(0, |(_, at)| at),
                 )
             }
+        }
+        if kind == DISPATCH {
+            crate::barriers::audit_compute_write(list, "indirect compute dispatch");
         }
         if let Some(param) = finer {
             self.sent.forget(true, param);
