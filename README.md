@@ -16,7 +16,7 @@
 <br>
 
 <p align="center">
-  <a href="https://github.com/CheatoOfficial/PascalVice/releases/latest"><img src="docs/art/btn-download.svg" alt="Download PascalVice 0.9.26" width="204"></a>
+  <a href="https://github.com/CheatoOfficial/PascalVice/releases/latest"><img src="docs/art/btn-download.svg" alt="Download PascalVice 0.9.27" width="204"></a>
   &nbsp;
   <a href="docs/support.md"><img src="docs/art/btn-guide.svg" alt="Player guide: setup, support, FAQ" width="204"></a>
   &nbsp;
@@ -115,7 +115,7 @@ These are starting guidelines, not a support guarantee. Knowing the gates does n
   <img src="docs/art/setup-steps.svg" alt="Three steps: verify the release checksum, extract and run PascalVice.exe, then press Play for first shader preparation with F9 and F10 in game." width="1180">
 </p>
 
-1. **Get the release.** Download the [latest release](https://github.com/CheatoOfficial/PascalVice/releases/latest) (v0.9.26 at the time of writing) and its `.sha256` companion. Verify the archive as described in the [player and troubleshooting guide](docs/support.md).
+1. **Get the release.** Download the [latest release](https://github.com/CheatoOfficial/PascalVice/releases/latest) (v0.9.27 at the time of writing) and its `.sha256` companion. Verify the archive as described in the [player and troubleshooting guide](docs/support.md).
 2. **Extract it.** Unpack the whole archive to a writable folder and run **`PascalVice.exe`**. If automatic discovery fails, use **Browse** to select your own local installation — the folder containing `game_scarlett_master.exe`.
 3. **Press Play.** The first run prepares shaders; allow roughly 15–25 minutes depending on the system. In game, **F9** opens the performance display and **F10** opens settings.
 
@@ -156,7 +156,7 @@ Use the [benchmark protocol](docs/benchmarking.md) when comparing settings, and 
   <img src="docs/art/in-the-lab.svg" alt="In the lab tracks: CPU floor, GPU floor, and launcher/high-end scaling with open draft PRs." width="1180">
 </p>
 
-**Shipped in 0.9.26:** mesh proxy batch/state optimizations with rebuilt `d3d12.dll` (#103), launcher 3x/4x frame-generation labels and 2x-cap warnings (#69, issue #67), `ambient-live.txt` metallic-reflection defaults (`gloss=1`, `gloss_day=0.12`, issue #106), CPU-side performance cleanups (#87, #91–#102, #105), HDD storage and `ambient-live.txt` support-guide sections (#62, #108), plus the 0.9.25 items. See the [0.9.26 changelog](CHANGELOG.md#0926-2-january-2027).
+**Shipped in 0.9.27:** CPU-side lock fast paths, worker scaling and hash-map cleanups (#50, #82, #113-#118, #121, #124-#126, #129-#131, #134-#135, #137, #141, #144, #146, #148, #150-#151, #153-#154, #156-#158, #163, #166, #168, #170, #173), frame-rate target multiplier clamp and persisted settled rungs (#161, #164, #171), and the indirect-barrier diagnostic (#138), plus the 0.9.26 items. See the [0.9.27 changelog](CHANGELOG.md#0927-2-january-2027).
 
 **Draft PRs and experiments (not merged, not in a release):**
 
@@ -167,7 +167,7 @@ Use the [benchmark protocol](docs/benchmarking.md) when comparing settings, and 
 | Maxwell 1 (GTX 745/750/750 Ti) | Draft PR [#45](https://github.com/CheatoOfficial/PascalVice/pull/45) - retries D3D12 device creation at FL 11_0 when FL 12_0 fails, logs the accepted feature level, and extends WARP tests to the SM 6.6, mesh-tier, enhanced-barrier and direct-heap root-signature gates; no real 750 Ti run yet. |
 | Kepler (GTX 600/700) | Still needs the FL 11_0 device path, shader-model lowering below SM 6.6 and legacy barriers — research. |
 | Launcher presets and Auto | Draft PR [#44](https://github.com/CheatoOfficial/PascalVice/pull/44) — Preset row (Auto on this PC, Potato 60 shown, Low, Balanced, Quality, Ultra, Custom); unit tests and a Win32-driven UI check pass, not in a release. |
-| High-end PC scaling (RTX 5090 / 256 GB class) | Draft PRs [#49](https://github.com/CheatoOfficial/PascalVice/pull/49) (larger kept-mip, inflate and DStorage cache tiers, opt-in `VICE_CONSOLE=series-x` test override) and [#51](https://github.com/CheatoOfficial/PascalVice/pull/51) (1440p/2160p resolution suggestions); unit tests pass, GPU validation pending. Merged to `main` for the next release: [#50](https://github.com/CheatoOfficial/PascalVice/pull/50) engine worker scaling on 16+ logical CPUs / 32 GiB+ RAM and the lock fast paths #113-#118, #121 (see the Unreleased changelog). |
+| High-end PC scaling (RTX 5090 / 256 GB class) | Draft PRs [#49](https://github.com/CheatoOfficial/PascalVice/pull/49) (larger kept-mip, inflate and DStorage cache tiers, opt-in `VICE_CONSOLE=series-x` test override) and [#51](https://github.com/CheatoOfficial/PascalVice/pull/51) (1440p/2160p resolution suggestions); unit tests pass, GPU validation pending. Shipped in 0.9.27: [#50](https://github.com/CheatoOfficial/PascalVice/pull/50) engine worker scaling on 16+ logical CPUs / 32 GiB+ RAM and the lock fast paths #113-#118, #121 (see the 0.9.27 changelog). |
 | Pre-SSE4.1 CPUs (Merom/Conroe, K10, Athlon 64) | Research only - baseline `vodka-v1.exe` exists with PR #41, but the translator and loader need an SSE2/SSE3 lowering target and CPUID path. Not started; very old CPUs will be CPU-bound. |
 | Fermi and older GPUs | Not planned - Fermi is FL 11_0 / SM 5.1 / no enhanced barriers; the engine needs SM 6.6 DXIL + enhanced barriers. GeForce 200 and older have no D3D12. |
 | Single-file launcher | A self-extracting single-exe prototype exists; packaging will follow a release built with the Core 2 engine. |
