@@ -6,7 +6,37 @@ use crate::theme::Rgb;
 use ab_glyph::{Font, FontRef, GlyphId, point};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::LazyLock;
+
+#[derive(Default)]
+struct FxHasher(u64);
+
+impl Hasher for FxHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u16(&mut self, i: u16) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(i)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(i)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
 
 /// The instances of Archivo the overlays use (weight, width).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -247,7 +277,7 @@ impl Mask {
 // memory at high resolutions and the number of tiny masks after resizes.
 #[derive(Default)]
 struct Cache {
-    masks: HashMap<Key, Mask>,
+    masks: FastMap<Key, Mask>,
     order: VecDeque<Key>,
     bytes: usize,
 }
