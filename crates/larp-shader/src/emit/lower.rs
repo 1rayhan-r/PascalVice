@@ -7,6 +7,11 @@
 //! program when something with an effect (an export, a branch) needs it.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::BuildHasherDefault;
+
+use super::bitcode::{FxHashMap, FxHasher};
+
+type FxHashSet<K> = HashSet<K, BuildHasherDefault<FxHasher>>;
 
 use super::UserData;
 use super::bitcode::{Attr, Bin, Cast, Module, Rmw, Term, V, pred};
@@ -649,9 +654,9 @@ fn color_outputs(stage: &StageIo, outputs: &[SigElement], exports: &[Export]) ->
 }
 
 struct Shared {
-    phi_at: HashMap<Value, (usize, usize)>,
+    phi_at: FxHashMap<Value, (usize, usize)>,
     readers: Readers,
-    def_block: HashMap<Value, usize>,
+    def_block: FxHashMap<Value, usize>,
     round16: Vec<Option<u8>>,
     whole_blocks: std::cell::OnceCell<Option<Vec<bool>>>,
     uniform_joins: std::cell::OnceCell<Option<UniformJoins>>,
@@ -660,7 +665,7 @@ struct Shared {
 impl Shared {
     fn of(x: &Parts) -> Self {
         let p = x.p;
-        let mut phi_at = HashMap::new();
+        let mut phi_at = FxHashMap::default();
         for (b, block) in p.blocks.iter().enumerate() {
             for (i, phi) in block.phis.iter().enumerate() {
                 phi_at.insert(phi.value, (b, i));
@@ -716,7 +721,7 @@ struct UniformJoins {
     succ: Vec<Vec<usize>>,
     /// SGPR and SCC values computed solely from uniform inputs, constants, uniform scalar
     /// operations/loads, and uniform joins.
-    wave_uniform: HashSet<Value>,
+    wave_uniform: FxHashSet<Value>,
 }
 
 impl UniformJoins {
@@ -748,7 +753,7 @@ impl UniformJoins {
                 && !is_mask(v)
                 && !st.scc_some.contains_key(&v)
         };
-        let mut wave_uniform = HashSet::new();
+        let mut wave_uniform = FxHashSet::default();
         for &(reg, v) in &p.inputs {
             if is_scalar_val(reg, v) {
                 wave_uniform.insert(v);
@@ -765,7 +770,7 @@ impl UniformJoins {
             }
         }
         let made = made_on() || CONSOLE_BRANCHES.get();
-        let read_is_uniform = |reg: Reg, rv: Value, wu: &HashSet<Value>| -> bool {
+        let read_is_uniform = |reg: Reg, rv: Value, wu: &FxHashSet<Value>| -> bool {
             matches!(reg, Reg::S(_) | Reg::Scc) && (wu.contains(&rv) || (!made && is_mask(rv)))
         };
         loop {
@@ -929,7 +934,7 @@ impl UniformJoins {
         rpo: &[usize],
         idom: &[usize],
         succ: &[Vec<usize>],
-        wave_uniform: &HashSet<Value>,
+        wave_uniform: &FxHashSet<Value>,
         join: usize,
         use_block: Option<usize>,
     ) -> bool {
@@ -952,7 +957,7 @@ impl UniformJoins {
         if dom == join || dom == usize::MAX {
             return false;
         }
-        let mut masks: HashMap<usize, u64> = HashMap::new();
+        let mut masks: FxHashMap<usize, u64> = FxHashMap::default();
         let mut stack = Vec::new();
         for (k, &q) in preds.iter().enumerate() {
             let bit = 1u64 << k;
@@ -990,7 +995,8 @@ impl UniformJoins {
                 if rpo[u] == usize::MAX || rpo[join] >= rpo[u] {
                     return false;
                 }
-                let mut between = HashSet::from([u]);
+                let mut between = FxHashSet::default();
+    between.insert(u);
                 let mut back = vec![u];
                 while let Some(b) = back.pop() {
                     if b == join {
@@ -1062,8 +1068,8 @@ pub(crate) fn lower(parts: &Parts) -> Result<Lowered, ShaderError> {
 fn lower_with_limits(parts: &Parts, limit: u32, report: bool) -> Result<Lowered, ShaderError> {
     let _zone = larp_tracy::zone!("shader: lower");
     let shared = Shared::of(parts);
-    let mut bad = HashMap::new();
-    let (mut ask, mut together, mut wavewise) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut bad = FxHashMap::default();
+    let (mut ask, mut together, mut wavewise) = (FxHashSet::default(), FxHashSet::default(), FxHashSet::default());
     struct Budget(u32, bool);
     impl Drop for Budget {
         fn drop(&mut self) {
@@ -1376,7 +1382,7 @@ struct Lower<'a> {
     s: Shader,
     x: &'a Parts<'a>,
     shared: &'a Shared,
-    bad: &'a HashMap<Value, Why>,
+    bad: &'a FxHashMap<Value, Why>,
     lane_fail: HashMap<Value, Why>,
     vals: HashMap<Value, Val>,
     floats: HashMap<Value, V>,
@@ -1390,7 +1396,7 @@ struct Lower<'a> {
     reordered: Reordered,
     lane_bits: HashMap<Value, V>,
     /// IR phi location by value.
-    phi_at: &'a HashMap<Value, (usize, usize)>,
+    phi_at: &'a FxHashMap<Value, (usize, usize)>,
     /// Who reads each value, for [`Self::read_as_numbers`].
     readers: &'a Readers,
     /// Descriptor dwords with no host value (addresses, formats, all of a constant
@@ -1544,7 +1550,7 @@ struct Lower<'a> {
     /// with another) would otherwise recurse until the stack overflows.
     balloting: HashSet<Value>,
     /// Block writing each value.
-    def_block: &'a HashMap<Value, usize>,
+    def_block: &'a FxHashMap<Value, usize>,
     /// IR block being lowered.
     cur_ir: usize,
     /// The console instruction being lowered: its block and index there.
@@ -1611,13 +1617,13 @@ struct Lower<'a> {
     /// Per branch of `left` asked so far: [`Gone`].
     gone: HashMap<usize, Gone>,
     /// The branches of `left` (by block) where the whole thread group answers together.
-    ask: &'a HashSet<usize>,
+    ask: &'a FxHashSet<usize>,
     /// The branches of `left` (by block) behind which a lane leaves loops only with its
     /// wave ([`Self::exit`]).
-    together: &'a HashSet<usize>,
+    together: &'a FxHashSet<usize>,
     /// The branches of `ask` where each console wave of the group answers for itself
     /// ([`Self::gone`]).
-    wavewise: &'a HashSet<usize>,
+    wavewise: &'a FxHashSet<usize>,
     /// The first of the LDS dwords the host waves of a group answer through, one each
     /// (two banks when ping-ponged via `gone_bank_stride`).
     gone_slot: Option<u32>,
@@ -3838,10 +3844,10 @@ impl<'a> Lower<'a> {
     fn new(
         x: &'a Parts<'a>,
         shared: &'a Shared,
-        bad: &'a HashMap<Value, Why>,
-        ask: &'a HashSet<usize>,
-        together: &'a HashSet<usize>,
-        wavewise: &'a HashSet<usize>,
+        bad: &'a FxHashMap<Value, Why>,
+        ask: &'a FxHashSet<usize>,
+        together: &'a FxHashSet<usize>,
+        wavewise: &'a FxHashSet<usize>,
     ) -> Self {
         #[cfg(test)]
         super::shader::HEAP_HANDLES.with(|h| h.borrow_mut().clear());
