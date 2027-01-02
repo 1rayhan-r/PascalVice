@@ -14,6 +14,7 @@ Merged into `main` since 0.9.26; no release has been built from these yet.
 - Pipeline name index `PIPELINE_NAMES` is an `RwLock<FastMap>` with a non-blocking `try_read` diagnostic lookup (#148).
 - Pipeline blob `QUEUED` is an `RwLock<FastMap>` with an `AtomicUsize` empty fast path (#146).
 - Pipeline `SHARED` is now an `RwLock<FastMap>` with a zero-clone read fast path and non-blocking diagnostic readers (#144).
+- Descriptor staging `CHANGES` and descriptor `ENDED` release logs are now `RwLock`s, so reader paths share the lock while appends still take the write lock (#150, #151).
 - DirectStorage `LARP_DSTORAGE_ZLIB_RECLAIM` is now on by default on systems with at most 20 GiB RAM, keeping compressed data reclaimable under memory pressure; explicit `0`/`off`/`false`/`no` or on values still override. Live 16 GiB RAM / GTX 1060 6 GB run: working set 7.71-8.72 GiB, 0 hitches over 550+ frames, stable frame times (#82).
 
 - Diagnostic: `LARP_LOG_INDIRECT_BARRIERS = 1` (off by default) logs `ExecuteIndirect` sites that follow a compute dispatch with no intervening barrier ordering indirect arguments. Reports the kind, stride, max count, argument address/length, the last writer and last barrier sync/access pair (up to 32 distinct sites per list). Conservative list-level audit for the GTX 10 `0x887A0006` indirect/BatchCull reports (#138).
