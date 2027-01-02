@@ -18,6 +18,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 - The texture handle registries used while mip levels stream use an FxHash-style hasher (#243). The engine tests passed (381 passed, 2 ignored, with lighting split on, see #245); no in-game speedup measured.
 - The translator's sets of shader hashes and fingerprints use an FxHash-style hasher (#246). The engine tests passed (381 passed, 2 ignored); no speedup measured in the translator.
 - The pipeline manifest and the shader cache clean-up use FxHash collections (#248). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- The kept-texture store, texture maintenance and the host-object counter use FxHash collections (#249, #250). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 
 **Fixed**
 
