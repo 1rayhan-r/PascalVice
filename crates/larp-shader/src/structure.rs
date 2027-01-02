@@ -799,10 +799,10 @@ struct Lanes<'a> {
     /// Block and index of each phi value.
     phis: Map<Value, (usize, usize)>,
     /// Mask joins found wrong when resolved to a constant: atoms instead.
-    unresolved: HashSet<Value>,
+    unresolved: Set<Value>,
     /// Phi ids whose joins depend on EXEC or VALU results (including along
     /// back edges), carried across resets so their joins stay in `masks`.
-    derived_phis: HashSet<Value>,
+    derived_phis: Set<Value>,
     b: Bools,
     /// Masks derived from EXEC and VALU results.
     masks: Map<Key, Bool>,
@@ -819,7 +819,7 @@ struct Lanes<'a> {
     /// [`Atom::Phi`] joins created in the current pass, resolved in
     /// `check_joins` and exported in `finish`.
     phi_joins: Vec<PhiJoin>,
-    phi_join_ids: HashSet<Value>,
+    phi_join_ids: Set<Value>,
     /// Per block: what a lane knows on entry, over forward edges only.
     first: Vec<Bool>,
     /// Per block ending in a branch: when a lane takes it.
@@ -832,7 +832,7 @@ struct Lanes<'a> {
     wide_bits: Vec<bool>,
     /// SCC values of [`Self::scc_lane`] that are set when EVERY lane's bit is (`s_cmp_eq` of
     /// two masks: "no lane differs"); the others are set when some lane's is.
-    scc_every: HashSet<Value>,
+    scc_every: Set<Value>,
     /// See [`Structured::wave_any`].
     wave_any: Vec<Option<bool>>,
     /// See [`Structured::left`].
@@ -905,8 +905,8 @@ impl<'a> Lanes<'a> {
             incoming,
             defs,
             phis,
-            unresolved: HashSet::new(),
-            derived_phis: HashSet::new(),
+            unresolved: Set::default(),
+            derived_phis: Set::default(),
             b: Bools::new(),
             masks: Map::default(),
             other: Map::default(),
@@ -914,13 +914,13 @@ impl<'a> Lanes<'a> {
             scc_lane: Map::default(),
             joins: Vec::new(),
             phi_joins: Vec::new(),
-            phi_join_ids: HashSet::new(),
+            phi_join_ids: Set::default(),
             first: vec![Bool::FALSE; blocks.len()],
             when: vec![None; blocks.len()],
             active: HashSet::new(),
             wide: HashSet::new(),
             wide_bits: vec![false; blocks.len()],
-            scc_every: HashSet::new(),
+            scc_every: Set::default(),
             wave_any: vec![None; blocks.len()],
             left: vec![None; blocks.len()],
             quad_sources: if LIVE_QUADS.get() { live_quad_sources(p) } else { HashSet::new() },
