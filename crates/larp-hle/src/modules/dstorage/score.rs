@@ -145,22 +145,57 @@ struct Interval {
     dropped: f64,
 }
 
+#[derive(Default)]
+struct FxHasher(u64);
+
+impl std::hash::Hasher for FxHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(i)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.0 = (self.0.rotate_left(5) ^ (i as u64)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
+type FastSet<K> = HashSet<K, std::hash::BuildHasherDefault<FxHasher>>;
+
 struct Score {
     start: Instant,
     frame: Instant,
     position: Option<[f32; 4]>,
-    steps: HashMap<usize, Step>,
+    steps: FastMap<usize, Step>,
     // Buffer start -> (end, texture). Addresses can be recycled before swap.
     ranges: BTreeMap<usize, (usize, usize)>,
-    seen: HashSet<(u64, u64, u32, u32, u64)>,
+    seen: FastSet<(u64, u64, u32, u32, u64)>,
     interval: Interval,
 }
 
 impl Score {
     fn new(now: Instant) -> Self {
         Self {
-            start: now, frame: now, position: None, steps: HashMap::new(),
-            ranges: BTreeMap::new(), seen: HashSet::new(), interval: Interval::default(),
+            start: now, frame: now, position: None, steps: FastMap::default(),
+            ranges: BTreeMap::new(), seen: FastSet::default(), interval: Interval::default(),
         }
     }
 
