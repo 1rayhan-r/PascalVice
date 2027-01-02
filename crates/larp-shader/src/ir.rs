@@ -1388,29 +1388,6 @@ fn early_out_continuation(p: &Program, b: usize) -> Option<usize> {
     }
 }
 
-/// As [`without_early_outs`], and also without the branches that only skip a
-/// region when no lane is left for it: an `s_cbranch_execz` whose target is
-/// where the skipped code ends up anyway (`if (c) { ... }` with nothing
-/// else leaving the region). Every lane then walks the region with EXEC
-/// clear for those that would have skipped it, and LDS accesses and
-/// exchanges inside it are in code every lane runs.
-/// The console takes such a branch only when no lane of the wave is left,
-/// and then its scalar code does not run: a branch is kept if the code
-/// after it could see that (a scalar register or SCC that the region
-/// changes and the join merges with the value from before; EXEC aside,
-/// which is empty either way). What the region itself would do on such a
-/// wave's registers is kept from happening as for the early-outs: the
-/// instruction stays as the mark ([`left`]). `None` if nothing changes.
-///
-/// `deep` looks closer at what the code after the branch can see. A scalar the region moves
-/// away and back (the compiler parks scalars in VGPR lanes around a branch and takes them
-/// back before the join, `unspill`) is the value it copies, and so is a scalar phi whose
-/// arguments all come to one value (a join of branches that left it alone); a join nothing
-/// reads shows no one the difference (a restore of EXEC that the next one overwrites reads
-/// nothing); and the join may have other ways in (an inner branch that ends together with an
-/// outer one).
-/// That leaves out most of the skips of the title's large lighting programs, whose bodies
-/// are then code every lane runs.
 #[derive(Default)]
 struct Fx(u64);
 
@@ -1441,6 +1418,29 @@ impl std::hash::Hasher for Fx {
 type FastMap<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<Fx>>;
 type FastSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<Fx>>;
 
+/// As [`without_early_outs`], and also without the branches that only skip a
+/// region when no lane is left for it: an `s_cbranch_execz` whose target is
+/// where the skipped code ends up anyway (`if (c) { ... }` with nothing
+/// else leaving the region). Every lane then walks the region with EXEC
+/// clear for those that would have skipped it, and LDS accesses and
+/// exchanges inside it are in code every lane runs.
+/// The console takes such a branch only when no lane of the wave is left,
+/// and then its scalar code does not run: a branch is kept if the code
+/// after it could see that (a scalar register or SCC that the region
+/// changes and the join merges with the value from before; EXEC aside,
+/// which is empty either way). What the region itself would do on such a
+/// wave's registers is kept from happening as for the early-outs: the
+/// instruction stays as the mark ([`left`]). `None` if nothing changes.
+///
+/// `deep` looks closer at what the code after the branch can see. A scalar the region moves
+/// away and back (the compiler parks scalars in VGPR lanes around a branch and takes them
+/// back before the join, `unspill`) is the value it copies, and so is a scalar phi whose
+/// arguments all come to one value (a join of branches that left it alone); a join nothing
+/// reads shows no one the difference (a restore of EXEC that the next one overwrites reads
+/// nothing); and the join may have other ways in (an inner branch that ends together with an
+/// outer one).
+/// That leaves out most of the skips of the title's large lighting programs, whose bodies
+/// are then code every lane runs.
 pub(crate) fn without_skips(p: &Program, deep: bool) -> Option<Program> {
     let n = p.blocks.len();
     // Scalars moved from register to register (a scalar the compiler parked in a VGPR lane
