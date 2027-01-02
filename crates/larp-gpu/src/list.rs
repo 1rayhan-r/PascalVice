@@ -1519,9 +1519,13 @@ extern "system" fn barrier(this: This, count: u32, barriers: *const Barrier) -> 
             host.extend(barriers.iter().filter_map(|b| host_barrier(list, b)));
             // Buffers have host copies, not resources the barrier can name:
             // a barrier on one waits for every shader write before it.
-            if barriers.iter().any(|b| {
+            let buffer_barrier = barriers.iter().any(|b| {
                 b.kind != 1 && !b.first.is_null() && crate::resource::buffer_bytes(b.first).is_some()
-            }) {
+            });
+            if buffer_barrier || barriers.iter().any(|b| b.kind == 2) {
+                crate::barriers::audit_legacy_uav_barrier(list);
+            }
+            if buffer_barrier {
                 host.push(UAV_BARRIER);
                 #[cfg(feature = "diagnostics")]
                 crate::copystat::add(crate::copystat::C::WaitsForBuffers, 1);

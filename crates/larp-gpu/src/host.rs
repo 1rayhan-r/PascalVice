@@ -5428,6 +5428,8 @@ pub(crate) struct HostList {
     /// (`crate::barriers::Marks`).
     #[cfg(feature = "diagnostics")]
     barrier_marks: Mutex<crate::barriers::Marks>,
+    /// Opt-in indirect-argument barrier audit (`LARP_LOG_INDIRECT_BARRIERS=1`).
+    indirect_audit: Mutex<crate::barriers::IndirectAudit>,
 }
 
 /// An allocator and a closed list of their own (the card copies' lists,
@@ -14139,6 +14141,7 @@ impl Host {
                 stamps: OnceLock::new(),
                 #[cfg(feature = "diagnostics")]
                 barrier_marks: Mutex::default(),
+                indirect_audit: Mutex::default(),
             })
         }
     }
@@ -21606,6 +21609,11 @@ impl HostList {
     #[cfg(feature = "diagnostics")]
     pub(crate) fn barrier_marks(&self) -> std::sync::MutexGuard<'_, crate::barriers::Marks> {
         self.barrier_marks.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Opt-in indirect-argument barrier audit state (`LARP_LOG_INDIRECT_BARRIERS=1`).
+    pub(crate) fn indirect_audit(&self) -> std::sync::MutexGuard<'_, crate::barriers::IndirectAudit> {
+        self.indirect_audit.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Whether this is the first time since the reset that the list asks
