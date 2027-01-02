@@ -837,7 +837,7 @@ pub(crate) fn placed_mips_changed(addresses: &[u64]) {
         return;
     }
     placed_textures_changed(addresses);
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     if let Some(named) = named.as_mut() {
         end_places(named, addresses.iter().copied().filter(|&at| at != u64::MAX));
     }
@@ -1586,7 +1586,7 @@ struct Named {
     /// Entries never given out start here.
     next: u32,
 }
-static NAMED: Mutex<Option<Named>> = Mutex::new(None);
+static NAMED: std::sync::RwLock<Option<Named>> = std::sync::RwLock::new(None);
 
 /// The entry of [`PLACED_TABLE`] for the record words `key` of a view of
 /// what lies at `place` (a placed texture, a mip handle, a piece of a
@@ -1594,7 +1594,16 @@ static NAMED: Mutex<Option<Named>> = Mutex::new(None);
 /// generation. Called at the title's write of the
 /// view; none when the table is full.
 fn named(key: u64, place: u64) -> Option<(u32, u32)> {
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&found) = NAMED
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|named| named.by_record.get(&key))
+    {
+        count(N::NamedAgain);
+        return Some(found);
+    }
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     let named = named.get_or_insert_with(Named::default);
     if let Some(&found) = named.by_record.get(&key) {
         count(N::NamedAgain);
@@ -1628,7 +1637,7 @@ fn named(key: u64, place: u64) -> Option<(u32, u32)> {
 /// no lock a making holds: the view an entry holds goes at the next
 /// [`sweep`], or when the entry's next view is made.
 pub(crate) fn left(start: u64, end: u64) {
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     let Some(named) = named.as_mut() else { return };
     let places: Vec<u64> = named.by_place.range(start..end).map(|(place, _)| *place).collect();
     end_places(named, places);
@@ -1636,7 +1645,7 @@ pub(crate) fn left(start: u64, end: u64) {
 
 /// [`left`], of what `handles` named: mip handles released.
 pub(crate) fn left_handles(handles: &[u64]) {
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     let Some(named) = named.as_mut() else { return };
     let places: smallvec::SmallVec<[u64; 32]> =
         handles.iter().copied().filter(|handle| named.by_place.contains_key(handle)).collect();
@@ -3566,7 +3575,7 @@ pub(crate) fn line(frames: f64) {
     for page in PLACED_TABLE.pages.iter().filter_map(OnceLock::get) {
         kept_named += page.entries.iter().filter(|e| e.key.load(Relaxed) != 0).count();
     }
-    let named = NAMED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |n| n.by_record.len());
+    let named = NAMED.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |n| n.by_record.len());
     tracing::debug!(
         "  entries of views of placed memory whose end is told (placed textures, mip handles, pieces of streamed \
          buffers) per frame: {:.1} given at a view's write and {:.1} writes of a record that had one ({:.1} of both \
@@ -3864,7 +3873,7 @@ pub(super) mod tests {
         assert!(met_since(stamp, (addr, addr + 1)));
         assert!(!met_since(stamp, (addr + 1, addr + 64)));
         assert_ne!(entry.generation.load(Acquire), generation);
-        assert!(!NAMED.lock().unwrap().as_ref().unwrap().by_record.contains_key(&key));
+        assert!(!NAMED.read().unwrap().as_ref().unwrap().by_record.contains_key(&key));
     }
 
     #[test]
@@ -3884,7 +3893,7 @@ pub(super) mod tests {
         left_handles(&[]);
         left_handles(&[first, handle(7, 4), second]);
         let stands = |(record, index, generation): (u64, u32, u32)| {
-            let known = NAMED.lock().unwrap().as_ref().unwrap().by_record.get(&record) == Some(&(index, generation));
+            let known = NAMED.read().unwrap().as_ref().unwrap().by_record.get(&record) == Some(&(index, generation));
             assert_eq!(PLACED_TABLE.made(index).unwrap().generation.load(Acquire) == generation, known);
             known
         };
