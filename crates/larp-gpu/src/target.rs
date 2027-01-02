@@ -250,6 +250,7 @@ struct StateIdentity {
     rendered: String,
     auto_fg: String,
     ladder: String,
+    resolution: String,
 }
 
 impl StateIdentity {
@@ -262,10 +263,11 @@ impl StateIdentity {
             rendered: env("LARP_TARGET_FPS"),
             auto_fg: env("LARP_TARGET_FG"),
             ladder: env("LARP_TARGET_LADDER"),
+            resolution: env("LARP_RESOLUTION"),
         }
     }
 
-    fn fields(&self) -> [(&'static str, &str); 6] {
+    fn fields(&self) -> [(&'static str, &str); 7] {
         [
             ("scale", &self.scale),
             ("frame_generation", &self.frame_generation),
@@ -273,6 +275,7 @@ impl StateIdentity {
             ("rendered", &self.rendered),
             ("auto_fg", &self.auto_fg),
             ("ladder", &self.ladder),
+            ("resolution", &self.resolution),
         ]
     }
 }
@@ -341,6 +344,7 @@ impl SavedState {
             rendered: fields.remove("rendered")?,
             auto_fg: fields.remove("auto_fg")?,
             ladder: fields.remove("ladder")?,
+            resolution: fields.remove("resolution")?,
         };
         let most = fields.remove("most")?.parse().ok()?;
         let taken = fields.remove("taken")?.parse().ok()?;
@@ -777,6 +781,7 @@ mod tests {
             rendered: String::new(),
             auto_fg: "auto".into(),
             ladder: String::new(),
+            resolution: "1920x1080".into(),
         };
         let mut raw = frame_rungs(2);
         raw.extend(super::ladder(None, Some(0.8)));
@@ -812,6 +817,8 @@ mod tests {
         // Another starting scale or ladder does not restore the old rungs.
         let other = StateIdentity { scale: "0.667".into(), ..identity.clone() };
         assert!(restored_state(&raw, &read, &other, Some(2)).is_none());
+        let other_res = StateIdentity { resolution: "2560x1440".into(), ..identity.clone() };
+        assert!(restored_state(&raw, &read, &other_res, Some(2)).is_none());
         let shorter = super::ladder(None, Some(0.667));
         assert!(restored_state(&shorter, &read, &identity, Some(2)).is_none());
         let mut stale = saved.clone();
