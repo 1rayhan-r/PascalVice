@@ -40,7 +40,7 @@
 
 use std::borrow::Cow;
 use crate::host::FastSet;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
@@ -228,12 +228,12 @@ pub(crate) fn waiting() -> bool {
 /// records, the hashes of the stored containers, each file's length up to
 /// its last whole record, and the pipelines with a quad mask variant.
 struct Disk {
-    keys: HashSet<String>,
+    keys: FastSet<String>,
     whole: u64,
-    shaders: HashSet<String>,
+    shaders: FastSet<String>,
     shaders_whole: u64,
-    quads: HashSet<String>,
-    drawn: HashSet<String>,
+    quads: FastSet<String>,
+    drawn: FastSet<String>,
 }
 
 static DISK: Mutex<Option<Disk>> = Mutex::new(None);
@@ -242,10 +242,10 @@ const IO_BUFFER: usize = 1024 * 1024;
 
 /// A missing file has no entries. Propagate other errors so a subsequent
 /// save retries the scan before truncating either file.
-fn index_file(path: &Path, tag: &[u8; 8], key: fn(&[u8]) -> Option<String>) -> io::Result<(HashSet<String>, u64)> {
+fn index_file(path: &Path, tag: &[u8; 8], key: fn(&[u8]) -> Option<String>) -> io::Result<(FastSet<String>, u64)> {
     let file = match std::fs::File::open(path) {
         Ok(file) => file,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((HashSet::new(), 0)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((FastSet::default(), 0)),
         Err(e) => return Err(e),
     };
     index_records(BufReader::with_capacity(IO_BUFFER, file), tag, key)
@@ -256,8 +256,8 @@ fn index_records(
     input: impl Read,
     tag: &[u8; 8],
     key: fn(&[u8]) -> Option<String>,
-) -> io::Result<(HashSet<String>, u64)> {
-    let mut keys = HashSet::new();
+) -> io::Result<(FastSet<String>, u64)> {
+    let mut keys = FastSet::default();
     let whole = read_records(input, tag, |body| {
         let Some(key) = key(body) else { return false };
         keys.insert(key);
@@ -373,13 +373,13 @@ fn append_keys(path: &Path, keys: &[String]) -> io::Result<()> {
     out.flush()
 }
 
-fn read_keys(path: &Path) -> HashSet<String> {
-    let Ok(file) = std::fs::File::open(path) else { return HashSet::new() };
+fn read_keys(path: &Path) -> FastSet<String> {
+    let Ok(file) = std::fs::File::open(path) else { return FastSet::default() };
     read_key_lines(BufReader::new(file))
 }
 
 // Adapted from hodenbaer #1521 (dd6bfd84), following HailLucifer666 #1090.
-fn read_key_lines(mut reader: impl BufRead) -> HashSet<String> {
+fn read_key_lines(mut reader: impl BufRead) -> FastSet<String> {
     // Both files contain the 32 lowercase hex digits of key_of or quad_key.
     // A corrupt line must neither end the scan at an invalid UTF-8 byte nor
     // grow the line buffer indefinitely. Accept LF, CRLF and a whole final
@@ -389,7 +389,7 @@ fn read_key_lines(mut reader: impl BufRead) -> HashSet<String> {
     const BOM: &[u8] = b"\xef\xbb\xbf";
     const MAX_LINE: usize = BOM.len() + 32 + 2 + 1; // BOM, key, CRLF, overflow byte
     let mut first = true;
-    let mut keys = HashSet::new();
+    let mut keys = FastSet::default();
     let mut buf = Vec::with_capacity(MAX_LINE);
     loop {
         buf.clear();
@@ -512,7 +512,7 @@ const BATCH_RECORDS: usize = 4096;
 
 fn parse_shaders(
     input: impl Read,
-    needed: Option<&HashSet<&str>>,
+    needed: Option<&FastSet<&str>>,
 ) -> io::Result<(HashMap<String, StoredShader>, u64)> {
     let mut stored = HashMap::new();
     let mut batch = Vec::new();
@@ -540,7 +540,7 @@ fn index_shader_batch(
     batch: &mut Vec<Vec<u8>>,
     bytes: usize,
     max_threads: usize,
-    needed: Option<&HashSet<&str>>,
+    needed: Option<&FastSet<&str>>,
 ) {
     let mut insert = |hash: blake3::Hash, container| {
         let hex = hash.to_hex();
@@ -605,14 +605,14 @@ pub(crate) fn containers() -> HashMap<String, StoredShader> {
 
 /// Keep only requested containers between batches. Later records can
 /// replace an earlier short hash, so a nonempty request scans to the end.
-pub(crate) fn selected_containers(needed: &HashSet<&str>) -> HashMap<String, StoredShader> {
+pub(crate) fn selected_containers(needed: &FastSet<&str>) -> HashMap<String, StoredShader> {
     if needed.is_empty() {
         return HashMap::new();
     }
     load_containers(Some(needed))
 }
 
-fn load_containers(needed: Option<&HashSet<&str>>) -> HashMap<String, StoredShader> {
+fn load_containers(needed: Option<&FastSet<&str>>) -> HashMap<String, StoredShader> {
     let Some(dir) = super::blobs::dir() else { return HashMap::new() };
     let Ok(file) = std::fs::File::open(dir.join(SHADERS_FILE)) else { return HashMap::new() };
     parse_shaders(BufReader::with_capacity(IO_BUFFER, file), needed).unwrap_or_default().0
@@ -664,7 +664,7 @@ mod replay_tests {
 
     #[test]
     fn selected_replay_keeps_only_requested_complete_containers() {
-        assert!(selected_containers(&HashSet::new()).is_empty());
+        assert!(selected_containers(&FastSet::default()).is_empty());
         let mut file = SHADERS_TAG.to_vec();
         push(&mut file, b"unused");
         push(&mut file, b"wanted");
@@ -673,7 +673,7 @@ mod replay_tests {
         let wanted = blake3::hash(b"wanted").to_hex();
         let last = blake3::hash(b"last").to_hex();
         let absent = blake3::hash(b"absent").to_hex();
-        let needed = HashSet::from([&wanted[..16], &last[..16], &absent[..16]]);
+        let needed = FastSet::from_iter([&wanted[..16], &last[..16], &absent[..16]]);
         for end in 0..=file.len() {
             let (selected, whole) = parse_shaders(&file[..end], Some(&needed)).unwrap();
             let (_, unfiltered_whole) = parse_shaders(&file[..end], None).unwrap();
@@ -743,7 +743,7 @@ mod replay_tests {
         container(&stored, b"previous");
         container(&stored, &bytes);
         let hash = blake3::hash(b"previous").to_hex();
-        let needed = HashSet::from([&hash[..16]]);
+        let needed = FastSet::from_iter([&hash[..16]]);
         for kind in [io::ErrorKind::PermissionDenied, io::ErrorKind::UnexpectedEof] {
             for end in [3, previous + 1, file.len() - 1, file.len()] {
                 for filter in [None, Some(&needed)] {
@@ -757,7 +757,7 @@ mod replay_tests {
     #[test]
     fn parallel_hashes_keep_the_last_buffer_for_each_key_across_batches() {
         let hash = blake3::hash(&[0; 2048]).to_hex();
-        let needed = HashSet::from([&hash[..16]]);
+        let needed = FastSet::from_iter([&hash[..16]]);
         for (filter, count) in [(None, 128), (Some(&needed), 1)] {
             let mut stored = HashMap::new();
             for _ in 0..2 {
@@ -809,14 +809,14 @@ mod replay_tests {
 
 /// The keys of the pipelines a draw of some run asked a quad mask variant
 /// of.
-pub(crate) fn quads() -> HashSet<String> {
-    let Some(dir) = super::blobs::dir() else { return HashSet::new() };
+pub(crate) fn quads() -> FastSet<String> {
+    let Some(dir) = super::blobs::dir() else { return FastSet::default() };
     read_keys(&dir.join(QUADS_FILE))
 }
 
 /// The keys of the graphics pipelines actually drawn in earlier runs.
-pub(crate) fn drawn() -> HashSet<String> {
-    let Some(dir) = super::blobs::dir() else { return HashSet::new() };
+pub(crate) fn drawn() -> FastSet<String> {
+    let Some(dir) = super::blobs::dir() else { return FastSet::default() };
     read_keys(&dir.join(DRAWN_FILE))
 }
 
@@ -827,13 +827,13 @@ const STARTER: &str = include_str!("starter-pipelines.txt");
 
 /// [`drawn`], with the shipped starter list. `LARP_STARTER_PIPELINES=0`
 /// leaves only this install's own history.
-pub(crate) fn drawn_or_starter() -> HashSet<String> {
+pub(crate) fn drawn_or_starter() -> FastSet<String> {
     let on = !std::env::var("LARP_STARTER_PIPELINES")
         .is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false" | "no"));
     with_starter(drawn(), on)
 }
 
-fn with_starter(mut own: HashSet<String>, on: bool) -> HashSet<String> {
+fn with_starter(mut own: FastSet<String>, on: bool) -> FastSet<String> {
     if on {
         let had = own.len();
         own.extend(read_key_lines(STARTER.as_bytes()));
@@ -861,15 +861,15 @@ pub(super) fn replay_record(record: &Record) -> Listed {
 /// alternate state only for the *entire* ordered set of graphics stages.
 /// Collect families before selecting so a late draw can seed an earlier
 /// creation. Borrow the names and return only bounded, distinct PSO keys.
-pub(super) fn sibling_keys(list: &[Listed], drawn: &HashSet<String>, limit: usize) -> HashSet<String> {
+pub(super) fn sibling_keys(list: &[Listed], drawn: &FastSet<String>, limit: usize) -> FastSet<String> {
     if limit == 0 || drawn.is_empty() {
-        return HashSet::new();
+        return FastSet::default();
     }
-    let families: HashSet<_> = list.iter()
+    let families: FastSet<_> = list.iter()
         .filter(|r| r.shaders.iter().any(|(stage, _)| *stage == "pixel") && drawn.contains(&r.key()))
         .map(|r| r.shaders.as_slice())
         .collect();
-    let mut keys = HashSet::new();
+    let mut keys = FastSet::default();
     for record in list {
         if families.contains(record.shaders.as_slice()) {
             let key = record.key();
@@ -1091,8 +1091,8 @@ mod stream_tests {
     #[test]
     fn starter_list_is_whole_and_only_adds_to_the_own_history() {
         let lines = STARTER.lines().count();
-        let own = HashSet::from(["f".repeat(32)]);
-        assert_eq!(with_starter(HashSet::new(), true).len(), lines, "a damaged or doubled key");
+        let own = FastSet::from_iter(["f".repeat(32)]);
+        assert_eq!(with_starter(FastSet::default(), true).len(), lines, "a damaged or doubled key");
         assert!(lines > 1000);
         assert!(with_starter(own.clone(), true).is_superset(&own));
         assert_eq!(with_starter(own.clone(), false), own);
@@ -1147,11 +1147,11 @@ mod stream_tests {
             record(7, &[mesh]),
             record(8, &family),
         ];
-        let drawn = HashSet::from([list[7].key(), list[8].key()]);
+        let drawn = FastSet::from_iter([list[7].key(), list[8].key()]);
         assert!(sibling_keys(&list, &drawn, 0).is_empty());
-        assert!(sibling_keys(&list, &HashSet::new(), 2).is_empty());
-        assert_eq!(sibling_keys(&list, &drawn, 1), HashSet::from([list[0].key()]));
-        assert_eq!(sibling_keys(&list, &drawn, 32), HashSet::from([list[0].key(), list[6].key()]));
+        assert!(sibling_keys(&list, &FastSet::default(), 2).is_empty());
+        assert_eq!(sibling_keys(&list, &drawn, 1), FastSet::from_iter([list[0].key()]));
+        assert_eq!(sibling_keys(&list, &drawn, 32), FastSet::from_iter([list[0].key(), list[6].key()]));
     }
 
     #[test]
@@ -1203,7 +1203,7 @@ mod stream_tests {
         assert_ne!(records[0].key(), records[1].key());
         let (keys, saved) = index_records(file.as_slice(), TAG, indexed_key).unwrap();
         assert_eq!(saved, file.len() as u64);
-        assert_eq!(keys, HashSet::from([records[0].key(), records[1].key()]));
+        assert_eq!(keys, FastSet::from_iter([records[0].key(), records[1].key()]));
     }
 
     #[test]
@@ -1219,7 +1219,7 @@ mod stream_tests {
             assert_eq!((records.len(), whole), (1, valid as u64));
             let (keys, saved) = index_records(file.as_slice(), TAG, indexed_key).unwrap();
             assert_eq!(saved, whole);
-            assert_eq!(keys, HashSet::from([records[0].key()]));
+            assert_eq!(keys, FastSet::from_iter([records[0].key()]));
         }
     }
 }
@@ -1274,7 +1274,7 @@ mod tests {
         let (records, whole) = parse(&bytes);
         let (keys, saved) = index_records(bytes.as_slice(), TAG, indexed_key).unwrap();
         assert_eq!(records.len(), 1);
-        assert_eq!(keys, HashSet::from([records[0].key()]));
+        assert_eq!(keys, FastSet::from_iter([records[0].key()]));
         assert_eq!(saved, whole);
     }
 
@@ -1285,11 +1285,11 @@ mod tests {
         for ending in ["", "\n", "\r\n"] {
             let text = format!("\u{feff}{a}{ending}");
             let reader = BufReader::with_capacity(1, text.as_bytes());
-            assert_eq!(read_key_lines(reader), HashSet::from([a.to_owned()]));
+            assert_eq!(read_key_lines(reader), FastSet::from_iter([a.to_owned()]));
         }
         for prefix in ["", "\u{feff}", "\u{feff}\u{feff}"] {
             let text = format!("{prefix}{a}0\n\u{feff}{a}\n{b}");
-            assert_eq!(read_key_lines(text.as_bytes()), HashSet::from([b.to_owned()]));
+            assert_eq!(read_key_lines(text.as_bytes()), FastSet::from_iter([b.to_owned()]));
         }
     }
 
@@ -1300,7 +1300,7 @@ mod tests {
         let c = "11111111111111111111111111111111";
         for bad in [format!("\u{feff}{b}"), format!("{}\u{feff}{}", &b[..16], &b[16..])] {
             let text = format!("{a}\r\n{bad}\r\n{c}");
-            assert_eq!(read_key_lines(text.as_bytes()), HashSet::from([a.to_owned(), c.to_owned()]));
+            assert_eq!(read_key_lines(text.as_bytes()), FastSet::from_iter([a.to_owned(), c.to_owned()]));
         }
     }
 
@@ -1319,7 +1319,7 @@ mod tests {
         assert_eq!(std::fs::read(&path)?, bytes);
         std::fs::remove_file(path)?;
         assert!(keys.contains(b), "a valid final line after invalid UTF-8 was lost");
-        assert_eq!(keys, HashSet::from([a.to_owned(), b.to_owned()]));
+        assert_eq!(keys, FastSet::from_iter([a.to_owned(), b.to_owned()]));
         Ok(())
     }
 
@@ -1338,7 +1338,7 @@ mod tests {
         for suffix in [b, &"x".repeat(128)] {
             let input = format!("{a}\n{suffix}");
             let reader = BufReader::with_capacity(3, input.as_bytes().chain(Failed));
-            assert_eq!(read_key_lines(reader), HashSet::from([a.to_owned()]));
+            assert_eq!(read_key_lines(reader), FastSet::from_iter([a.to_owned()]));
         }
     }
 
@@ -1351,7 +1351,7 @@ mod tests {
         append_keys(&path, &[one.clone(), two.clone()])?;
         append_keys(&path, std::slice::from_ref(&one))?;
         assert_eq!(std::fs::read_to_string(&path)?, format!("{one}\n{two}\n{one}\n"));
-        assert_eq!(read_keys(&path), HashSet::from([one, two]));
+        assert_eq!(read_keys(&path), FastSet::from_iter([one, two]));
         std::fs::remove_file(path)
     }
 
