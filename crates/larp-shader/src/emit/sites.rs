@@ -2580,7 +2580,7 @@ fn memory_check(
         views.push(words);
     }
     // The listed loads, each where and what it must be.
-    let mut at: HashMap<usize, (usize, Listed, usize, usize)> = HashMap::default();
+    let mut at: std::collections::HashMap<usize, (usize, Listed, usize, usize)> = std::collections::HashMap::new();
     for (o, k, what) in listed_loads(sites) {
         let (b, i) = unique_inst(p, o).ok_or_else(|| format!("no single instruction at the listed load {o:#x}"))?;
         let load = &p.blocks[b].insts[i];
@@ -2702,7 +2702,7 @@ fn pointer_uses(
     p: &Program,
     kept: &Kept,
     lanes: &mut Lanes,
-    at: &HashMap<usize, (usize, Listed, usize, usize)>,
+    at: &std::collections::HashMap<usize, (usize, Listed, usize, usize)>,
     committed: &[HashSet<Value>],
     candidate: &[HashSet<Value>],
     bases: &HashSet<Value>,
@@ -2837,7 +2837,7 @@ fn unknown_bits(
     p: &Program,
     kept: &Kept,
     lanes: &mut Lanes,
-    at: &HashMap<usize, (usize, Listed, usize, usize)>,
+    at: &std::collections::HashMap<usize, (usize, Listed, usize, usize)>,
 ) -> Result<(), String> {
     let mut loads: Vec<(usize, Listed, usize, usize)> = at.iter().map(|(&o, &(_, what, b, i))| (o, what, b, i)).collect();
     loads.sort_unstable_by_key(|l| l.0);
