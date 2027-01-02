@@ -36,6 +36,9 @@
 //! what the target is for, and the title takes no settings before its
 //! settings are up.
 
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::PoisonError;
 use std::time::Duration;
@@ -121,6 +124,9 @@ struct Target {
     /// Whether the frame generation rungs were fitted to what the
     /// generator can show ([`fit_frame_rungs`]).
     fitted: bool,
+    /// Where the settled settings are kept between runs, when
+    /// `LARP_DATA_DIR` gives a folder.
+    state: Option<StateStore>,
 }
 
 static TARGET: Mutex<Option<Target>> = Mutex::new(None);
@@ -203,6 +209,204 @@ impl Target {
             None => self.want_us,
         }
     }
+
+    /// Keeps the settled rungs for the next run after a step, or clears
+    /// the file when the ladder is back at its start.
+    fn save_state(&self) {
+        let Some(store) = &self.state else { return };
+        if self.shown_from.is_none() || !self.fitted {
+            return;
+        }
+        if self.taken == 0 {
+            match std::fs::remove_file(&store.path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    tracing::warn!(error = %error, path = %store.path.display(), "frame-rate target: could not clear settled state");
+                }
+            }
+            return;
+        }
+        let Some(most) = self.shown_most else { return };
+        let saved = SavedState {
+            identity: store.identity.clone(),
+            most,
+            taken: self.taken,
+            settings: current_settings(&self.ladder, self.taken).into_iter().collect(),
+        };
+        if let Err(error) = saved.write(&store.path) {
+            tracing::warn!(error = %error, path = %store.path.display(), "frame-rate target: could not save settled state");
+        }
+    }
+}
+
+/// The launcher/engine settings that decide the target's ladder and starting
+/// multiplier. A saved state is used only when they are unchanged.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct StateIdentity {
+    scale: String,
+    frame_generation: String,
+    shown: String,
+    rendered: String,
+    auto_fg: String,
+    ladder: String,
+}
+
+impl StateIdentity {
+    fn from_env() -> Self {
+        let env = |name: &str| std::env::var(name).unwrap_or_default();
+        Self {
+            scale: env("LARP_UPSCALER_SCALE"),
+            frame_generation: env("LARP_FRAME_GENERATION"),
+            shown: env("LARP_TARGET_SHOWN"),
+            rendered: env("LARP_TARGET_FPS"),
+            auto_fg: env("LARP_TARGET_FG"),
+            ladder: env("LARP_TARGET_LADDER"),
+        }
+    }
+
+    fn fields(&self) -> [(&'static str, &str); 6] {
+        [
+            ("scale", &self.scale),
+            ("frame_generation", &self.frame_generation),
+            ("shown", &self.shown),
+            ("rendered", &self.rendered),
+            ("auto_fg", &self.auto_fg),
+            ("ladder", &self.ladder),
+        ]
+    }
+}
+
+/// The settled target rungs saved between runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SavedState {
+    identity: StateIdentity,
+    most: u32,
+    taken: usize,
+    settings: Vec<(String, String)>,
+}
+
+#[derive(Clone)]
+struct StateStore {
+    path: PathBuf,
+    identity: StateIdentity,
+}
+
+/// The settings the first `taken` rungs of `ladder` leave in effect.
+fn current_settings(ladder: &[(String, String)], taken: usize) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for (key, value) in ladder.iter().take(taken) {
+        out.insert(key.clone(), value.clone());
+    }
+    out
+}
+
+fn clean_field(value: &str) -> String {
+    value.replace(['\r', '\n'], " ")
+}
+
+fn state_path() -> Option<PathBuf> {
+    let dir = std::env::var_os("LARP_DATA_DIR")?;
+    (!dir.is_empty()).then(|| PathBuf::from(dir).join("target-state.txt"))
+}
+
+impl SavedState {
+    fn read(path: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(path).ok()?;
+        let mut fields = BTreeMap::new();
+        let mut settings = BTreeMap::new();
+        for line in text.lines() {
+            let line = line.trim_end_matches('\r');
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (key, value) = line.split_once('=')?;
+            let key = key.trim();
+            if let Some(name) = key.strip_prefix("set.") {
+                if name.is_empty() {
+                    return None;
+                }
+                settings.insert(name.to_owned(), value.to_owned());
+            } else {
+                fields.insert(key.to_owned(), value.to_owned());
+            }
+        }
+        if fields.remove("version")?.parse::<u32>().ok()? != 1 {
+            return None;
+        }
+        let identity = StateIdentity {
+            scale: fields.remove("scale")?,
+            frame_generation: fields.remove("frame_generation")?,
+            shown: fields.remove("shown")?,
+            rendered: fields.remove("rendered")?,
+            auto_fg: fields.remove("auto_fg")?,
+            ladder: fields.remove("ladder")?,
+        };
+        let most = fields.remove("most")?.parse().ok()?;
+        let taken = fields.remove("taken")?.parse().ok()?;
+        if !fields.is_empty() {
+            return None;
+        }
+        Some(Self {
+            identity,
+            most,
+            taken,
+            settings: settings.into_iter().collect(),
+        })
+    }
+
+    fn write(&self, path: &Path) -> std::io::Result<()> {
+        let mut text = String::from("version=1\n");
+        for (key, value) in self.identity.fields() {
+            let _ = writeln!(text, "{key}={}", clean_field(value));
+        }
+        let _ = writeln!(text, "most={}", self.most);
+        let _ = writeln!(text, "taken={}", self.taken);
+        for (key, value) in &self.settings {
+            let _ = writeln!(text, "set.{key}={}", clean_field(value));
+        }
+        std::fs::write(path, text)
+    }
+}
+
+struct Restored {
+    ladder: Vec<(String, String)>,
+    taken: usize,
+    most: u32,
+    settings: Vec<(String, String)>,
+}
+
+/// The saved state if it belongs to this identity and fits the current
+/// generator cap and ladder.
+fn restored_state(
+    ladder: &[(String, String)],
+    saved: &SavedState,
+    identity: &StateIdentity,
+    most: Option<u32>,
+) -> Option<Restored> {
+    if saved.identity != *identity {
+        return None;
+    }
+    let most = most?;
+    if saved.most != most || saved.taken == 0 || saved.taken > ladder.len() {
+        return None;
+    }
+    let mut fitted = ladder.to_vec();
+    fit_frame_rungs(&mut fitted, 0, most);
+    if saved.taken > fitted.len() {
+        return None;
+    }
+    let current = current_settings(&fitted, saved.taken);
+    let stored: BTreeMap<String, String> = saved.settings.iter().cloned().collect();
+    if stored != current {
+        return None;
+    }
+    Some(Restored {
+        ladder: fitted,
+        taken: saved.taken,
+        most,
+        settings: saved.settings.clone(),
+    })
 }
 
 fn start(now: Instant) {
@@ -212,6 +416,8 @@ fn start(now: Instant) {
     let rendered = fps(var("LARP_TARGET_FPS").as_deref());
     let scale = var("LARP_UPSCALER_SCALE").and_then(|s| s.trim().parse::<f64>().ok());
     let mut ladder = ladder(var("LARP_TARGET_LADDER").as_deref(), scale);
+    let state = state_path().map(|path| StateStore { path, identity: StateIdentity::from_env() });
+    let mut restored = None;
     let (want_us, shown_from) = match (shown, rendered) {
         (Some(shown), _) => {
             let from = var("LARP_FRAME_GENERATION").as_deref().and_then(multiplier).unwrap_or(1);
@@ -225,6 +431,31 @@ fn start(now: Instant) {
                 if auto && from > 1 { " and up as needed" } else { "" },
                 ladder.len()
             );
+            if let Some(store) = &state
+                && let Some(saved) = SavedState::read(&store.path)
+                && let Some(r) = restored_state(
+                    &ladder,
+                    &saved,
+                    &store.identity,
+                    crate::dlssfg::most_multiplier(),
+                )
+            {
+                let Restored {
+                    ladder: fitted_ladder,
+                    taken,
+                    most,
+                    settings,
+                } = r;
+                tracing::info!(
+                    taken,
+                    most,
+                    rungs = fitted_ladder.len(),
+                    "frame-rate target: restored settled settings"
+                );
+                crate::live::ask_settings(settings);
+                ladder = fitted_ladder;
+                restored = Some((taken, most));
+            }
             (1e6 * f64::from(from) / shown, Some(from))
         }
         (None, Some(fps)) => {
@@ -233,18 +464,24 @@ fn start(now: Instant) {
         }
         (None, None) => return,
     };
+    let (taken, shown_most, fitted) = match restored {
+        Some((taken, most)) => (taken, Some(most), true),
+        None => (0, None, false),
+    };
+    let state = if shown_from.is_some() { state } else { None };
     *TARGET.lock().unwrap_or_else(PoisonError::into_inner) = Some(Target {
         want_us,
         shown_from,
-        shown_most: None,
+        shown_most,
         ladder,
-        taken: 0,
+        taken,
         from: now,
         times: Vec::new(),
         drawn: crate::draw::drawn(),
         lost: None,
         skipped: 0,
-        fitted: false,
+        fitted,
+        state,
     });
 }
 
@@ -356,6 +593,7 @@ pub fn presented(dt_us: u32, now: Instant) {
     t.from = now + if ask.is_some() { SETTLE } else { Duration::ZERO };
     if let Some(one) = ask {
         crate::live::ask_settings(vec![one]);
+        t.save_state();
     }
 }
 
@@ -399,7 +637,7 @@ mod tests {
         // 120 shown from 2x: 60 rendered wanted; at 3x, 40; at 4x, 30.
         let mut ladder = frame_rungs(2);
         ladder.extend(super::ladder(None, Some(0.8)));
-        let t = Target { want_us: 1e6 * 2.0 / 120.0, shown_from: Some(2), shown_most: Some(4), ladder, taken: 0, from: Instant::now(), times: Vec::new(), drawn: 0, lost: None, skipped: 0, fitted: true };
+        let t = Target { want_us: 1e6 * 2.0 / 120.0, shown_from: Some(2), shown_most: Some(4), ladder, taken: 0, from: Instant::now(), times: Vec::new(), drawn: 0, lost: None, skipped: 0, fitted: true, state: None };
         assert!((t.want_at(0) - 1e6 / 60.0).abs() < 1.0);
         assert!((t.want_at(1) - 1e6 / 40.0).abs() < 1.0);
         assert!((t.want_at(2) - 1e6 / 30.0).abs() < 1.0);
@@ -484,6 +722,7 @@ mod tests {
             lost: None,
             skipped: 0,
             fitted: true,
+            state: None,
         };
         assert!((t.want_at(0) - 1e6 * 2.0 / 60.0).abs() < 1.0);
         assert_eq!(judge(50_000.0, t.want_at(0), t.want_at(0), 0, t.ladder.len()), Step::Down);
@@ -503,6 +742,7 @@ mod tests {
             lost: None,
             skipped: 0,
             fitted: true,
+            state: None,
         };
         assert!((t.want_at(0) - 1e6 * 2.0 / 60.0).abs() < 1.0);
 
@@ -522,9 +762,66 @@ mod tests {
             lost: None,
             skipped: 0,
             fitted: true,
+            state: None,
         };
         assert!((t.want_at(0) - 1e6 * 3.0 / 60.0).abs() < 1.0);
         assert!((t.want_at(1) - 1e6 * 4.0 / 60.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn settled_target_state_round_trips_and_only_restores_its_own_ladder() {
+        let identity = StateIdentity {
+            scale: "0.8".into(),
+            frame_generation: "2x".into(),
+            shown: "60".into(),
+            rendered: String::new(),
+            auto_fg: "auto".into(),
+            ladder: String::new(),
+        };
+        let mut raw = frame_rungs(2);
+        raw.extend(super::ladder(None, Some(0.8)));
+        let mut fitted = raw.clone();
+        assert_eq!(fit_frame_rungs(&mut fitted, 0, 2), 2);
+        let taken = 4;
+        assert_eq!(
+            current_settings(&fitted, taken).into_iter().collect::<Vec<_>>(),
+            vec![("upscaler_mode".to_owned(), "ultra performance".to_owned())]
+        );
+        let with_quality: std::collections::BTreeMap<String, String> = current_settings(&fitted, 5).into_iter().collect();
+        assert_eq!(with_quality.get("lod_scale").map(String::as_str), Some("0.5"));
+
+        let saved = SavedState {
+            identity: identity.clone(),
+            most: 2,
+            taken,
+            settings: current_settings(&fitted, taken).into_iter().collect(),
+        };
+        let path = std::env::temp_dir().join(format!("larp-target-state-{}.txt", std::process::id()));
+        saved.write(&path).unwrap();
+        let read = SavedState::read(&path).unwrap();
+        assert_eq!(read, saved);
+        let _ = std::fs::remove_file(&path);
+
+        let restored = restored_state(&raw, &read, &identity, Some(2)).expect("same ladder restores");
+        assert_eq!(restored.ladder, fitted);
+        assert_eq!((restored.taken, restored.most), (taken, 2));
+        assert_eq!(restored.settings, saved.settings);
+        // No restore before the generator cap is known or when it changed.
+        assert!(restored_state(&raw, &read, &identity, None).is_none());
+        assert!(restored_state(&raw, &read, &identity, Some(4)).is_none());
+        // Another starting scale or ladder does not restore the old rungs.
+        let other = StateIdentity { scale: "0.667".into(), ..identity.clone() };
+        assert!(restored_state(&raw, &read, &other, Some(2)).is_none());
+        let shorter = super::ladder(None, Some(0.667));
+        assert!(restored_state(&shorter, &read, &identity, Some(2)).is_none());
+        let mut stale = saved.clone();
+        stale.settings[0].1 = "performance".into();
+        assert!(restored_state(&raw, &stale, &identity, Some(2)).is_none());
+
+        let bad = std::env::temp_dir().join(format!("larp-target-state-bad-{}.txt", std::process::id()));
+        std::fs::write(&bad, "version=2\n").unwrap();
+        assert!(SavedState::read(&bad).is_none());
+        let _ = std::fs::remove_file(&bad);
     }
 
     #[test]
