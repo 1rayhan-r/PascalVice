@@ -785,7 +785,7 @@ pub(crate) fn mips_changed(handles: &[u64]) {
             count_n(N::Searched, searched);
         }
     }
-    if let Some(ranged) = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(ranged) = RANGED_PLACED.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let (looked, searched) = ranged.meeting_mips(handles, |_, kept| mark_met(kept));
         count_n(N::LookedPlaced, looked);
         count_n(N::Searched, searched);
@@ -912,7 +912,7 @@ fn invalidate(ranges: impl Iterator<Item = (u64, u64)> + Clone, buffer: bool) {
     // Once a view: one met already was counted by the change that met it.
     // (After the count, as above. Nothing is dropped here: the index lets
     // go of a view only where its map does.)
-    if let Some(ranged) = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(ranged) = RANGED_PLACED.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         for (start, end) in ranges.clone() {
             let (looked, searched) = ranged.meeting(start, end, |_, kept| mark_met(kept));
             count_n(N::LookedPlaced, looked);
@@ -1674,12 +1674,12 @@ static SHARED: [RwLock<Option<Map<Arc<Kept>>>>; SHARDS] = [const { RwLock::new(N
 /// put into and taken out of the map (the map's lock first, then this one;
 /// [`changed`] takes this one alone). A view taken out is let go once this
 /// lock is let go, after it ended out of its map ([`retire`]).
-static RANGED_PLACED: Mutex<Option<Ranged<u64, Arc<Kept>>>> = Mutex::new(None);
+static RANGED_PLACED: RwLock<Option<Ranged<u64, Arc<Kept>>>> = RwLock::new(None);
 
 /// Takes the view kept under record words `key` out of [`RANGED_PLACED`],
 /// for the caller to let go. Called with the record's map locked.
 fn unranged(key: u64) -> Option<Arc<Kept>> {
-    RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_mut()?.remove(key)
+    RANGED_PLACED.write().unwrap_or_else(|e| e.into_inner()).as_mut()?.remove(key)
 }
 
 /// The map of [`SHARED`] the record `key` is in.
@@ -2658,7 +2658,7 @@ fn take_placed(i: u32, generation: u32, make: bool) -> Got {
     match make_kept(view, key) {
         Ok((kept, mip_stamp)) => {
             if let Some((start, end)) = kept.range {
-                let mut ranged = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner());
+                let mut ranged = RANGED_PLACED.write().unwrap_or_else(|e| e.into_inner());
                 // A change told while it was made (after the stamp) that
                 // meets it: this bind uses it, no other finds it, and it
                 // ends now, counted as moved ([`MOVED`]: the list that takes
@@ -3282,7 +3282,7 @@ pub(crate) fn sweep() {
             gone = take_idle(shared, now, |view| view.used.load(Relaxed));
             if !gone.is_empty() {
                 if gone.iter().any(|view| view.range.is_some())
-                    && let Some(ranged) = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
+                    && let Some(ranged) = RANGED_PLACED.write().unwrap_or_else(|e| e.into_inner()).as_mut()
                 {
                     unindexed.extend(gone.iter().filter(|view| view.range.is_some()).filter_map(|view| ranged.remove(view.key)));
                 }
@@ -3614,7 +3614,7 @@ pub(crate) fn line(frames: f64) {
         );
     }
     let ranged = RANGED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
-    let ranged_placed = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
+    let ranged_placed = RANGED_PLACED.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
     let placed: usize =
         SHARED.iter().map(|m| m.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, HashMap::len)).sum();
     let (taken, back, slots) = heap().map_or((0, 0, 0), |h| {
