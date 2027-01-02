@@ -14,12 +14,15 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 
 - Faster hash collections now cover shader half-view analysis (#220), GPU copyback (#223), and page and heap tracking (#224). Shader and GPU library suites passed. In-game performance is unmeasured.
 - DirectStorage scheduling, streaming diagnostics, and the async call registry use FxHash collections (#226–#228). The HLE library suite passed 845 tests, with 7 ignored.
+- The inline pipeline variant cache uses a shared read lock for lookups and FxHash (#233). In-game performance is unmeasured.
+- FxHash collections also cover the shader emitter's interpolant map and read set (#237) and mesh export placement (#238). The shader library suite passed 359 tests, with 8 ignored. In-game performance is unmeasured.
 
 **Fixed**
 
 - The launcher updater now preserves an existing destination folder if it appears while a release is being staged.
 - The launcher updater checks the free space on its drive before downloading and says how much an update needs, instead of stopping partway on a full drive (#120).
 - The launcher updater removes the temporary folder of an earlier update that was cut off, for example by a power cut, once it is a day old (#120).
+- The picture's exposure waits until the title has finished counting the picture's brightness. The title itself has no barrier there, so a card that runs both at once can read empty counts and brighten the picture to white. `LARP_EXPOSURE_UAV_BARRIER = 0` turns the wait off. From Tequila's Classic renderer (nerofrizzy); the fault has not been reproduced on PascalVice.
 
 **Pending drafts - not merged, not in a release**
 
