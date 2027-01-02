@@ -22124,8 +22124,9 @@ impl Batch {
                 // and the submitting thread's own share.
                 let me = std::thread::current().id();
                 let times = std::sync::Arc::new([const { std::sync::atomic::AtomicU64::new(0) }; 3]);
-                let n = self.refreshes.len() as u64;
-                let items: Vec<_> = self.refreshes.drain(..).collect();
+                let len = self.refreshes.len();
+                let n = len as u64;
+                let items = std::mem::replace(&mut self.refreshes, Vec::with_capacity(len));
                 let times_work = times.clone();
                 crate::shadow::wide_for_each(items, move |gathered| {
                     let at = std::time::Instant::now();
@@ -22147,7 +22148,8 @@ impl Batch {
             }
             #[cfg(not(feature = "diagnostics"))]
             {
-                let items: Vec<_> = self.refreshes.drain(..).collect();
+                let len = self.refreshes.len();
+                let items = std::mem::replace(&mut self.refreshes, Vec::with_capacity(len));
                 crate::shadow::wide_for_each(items, copy);
             }
             let copied = bytes.swap(0, Ordering::Relaxed);
