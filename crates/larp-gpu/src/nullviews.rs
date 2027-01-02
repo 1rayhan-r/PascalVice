@@ -394,7 +394,7 @@ pub(crate) fn line(frames: f64) {
     );
     let mut mismatched: Vec<(String, u64)> = {
         let mut t = MISMATCH_TOTALS.lock().unwrap_or_else(|e| e.into_inner());
-        t.get_or_insert_with(HashMap::new).drain().collect()
+        t.get_or_insert_with(FastMap::default).drain().collect()
     };
     mismatched.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let entries: u64 = mismatched.iter().map(|m| m.1).sum();
@@ -425,7 +425,7 @@ pub(crate) fn line(frames: f64) {
         .collect();
     let mut roots: Vec<(String, [u64; REASONS])> = {
         let mut t = ROOT_TOTALS.lock().unwrap_or_else(|e| e.into_inner());
-        t.get_or_insert_with(HashMap::new).drain().collect()
+        t.get_or_insert_with(FastMap::default).drain().collect()
     };
     roots.sort_unstable_by(|a, b| b.1.iter().sum::<u64>().cmp(&a.1.iter().sum::<u64>()).then_with(|| a.0.cmp(&b.0)));
     let top: Vec<String> = roots
