@@ -769,14 +769,12 @@ fn every_rebound_stride_table_lives_until_the_list_is_released() {
         .map(|heap| std::ptr::from_ref(heap.host().unwrap()) as usize)
         .collect();
     {
-        let mut guard = HEAP_PICKS.lock().unwrap_or_else(|e| e.into_inner());
-        let picks = guard.get_or_insert_with(Default::default);
         for &at in &host_pointers {
-            picks.entry(at).or_insert_with(Picks::default);
+            let _ = heap_picks_for(at);
         }
     }
     drop(heaps);
-    let guard = HEAP_PICKS.lock().unwrap_or_else(|e| e.into_inner());
+    let guard = HEAP_PICKS.read().unwrap_or_else(|e| e.into_inner());
     for &at in &host_pointers {
         assert!(
             !guard.as_ref().is_some_and(|picks| picks.contains_key(&at)),
@@ -6447,8 +6445,26 @@ struct Span<T = crate::shadow::Shadow> {
 /// ([`forget_heap`]). Without that, entries for destroyed heaps outlive them
 /// for the run, and a recycled `HostHeap` address would reuse stale passes,
 /// slots, spans and copies.
-static HEAP_PICKS: std::sync::Mutex<Option<std::collections::HashMap<usize, Picks>>> =
-    std::sync::Mutex::new(None);
+static HEAP_PICKS: std::sync::RwLock<
+    Option<crate::host::FastMap<usize, std::sync::Arc<std::sync::Mutex<Picks>>>>,
+> = std::sync::RwLock::new(None);
+
+fn heap_picks_for(host_ptr: usize) -> std::sync::Arc<std::sync::Mutex<Picks>> {
+    if let Some(entry) = HEAP_PICKS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|kept| kept.get(&host_ptr).cloned())
+    {
+        return entry;
+    }
+    let mut guard = HEAP_PICKS.write().unwrap_or_else(|e| e.into_inner());
+    guard
+        .get_or_insert_with(Default::default)
+        .entry(host_ptr)
+        .or_insert_with(|| std::sync::Arc::new(std::sync::Mutex::new(Picks::default())))
+        .clone()
+}
 
 /// Drops the per-heap buffer-view cache when a title descriptor heap's
 /// `HostHeap` is destroyed (`crate::descriptor::Heap::drop`).
@@ -6461,7 +6477,7 @@ fn forget_heap_at(host_ptr: usize) {
     // Take the entry out under the lock and drop it after: a large view
     // heap's `Picks` holds tens of thousands of entries and `Arc<Shadow>`s.
     let gone = HEAP_PICKS
-        .lock()
+        .write()
         .unwrap_or_else(|e| e.into_inner())
         .as_mut()
         .and_then(|kept| kept.remove(&host_ptr));
@@ -10649,11 +10665,9 @@ impl State {
         // copies of its memory changed (`descriptor::stage::changes_in`).
         // At a heap's first pass, and after more releases or changes than
         // their logs keep, it looks at all of them.
-        let mut kept = HEAP_PICKS.lock().unwrap_or_else(|e| e.into_inner());
-        let picks = kept
-            .get_or_insert_with(Default::default)
-            .entry(std::ptr::from_ref(host) as usize)
-            .or_default();
+        let heap_picks = heap_picks_for(std::ptr::from_ref(host) as usize);
+        let mut picks_guard = heap_picks.lock().unwrap_or_else(|e| e.into_inner());
+        let picks = &mut *picks_guard;
         // The counts before anything is resolved: what this pass finds
         // shows every change and release up to them, and a later one names
         // its slots at the next pass.
@@ -10835,7 +10849,7 @@ impl State {
         // Per host copy, the span its picked views cover ([`Picks`]' own).
         let views = picks.views;
         let spans = picks.published_spans();
-        drop(kept);
+        drop(picks_guard);
         // The pass itself is gated to once per frame above, so every copy's
         // span is already refreshed at most once a frame (including unwatched
         // memory, which must be refreshed every frame so streamed geometry is
@@ -21604,15 +21618,13 @@ mod tests {
     fn forgetting_a_heap_drops_only_that_heaps_picks() {
         let (gone, kept) = (usize::MAX - 1, usize::MAX - 2);
         {
-            let mut guard = HEAP_PICKS.lock().unwrap_or_else(|e| e.into_inner());
-            let picks = guard.get_or_insert_with(Default::default);
-            picks.insert(gone, Picks::default());
-            picks.insert(kept, Picks::default());
+            let _ = heap_picks_for(gone);
+            let _ = heap_picks_for(kept);
         }
 
         forget_heap_at(gone);
 
-        let guard = HEAP_PICKS.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = HEAP_PICKS.read().unwrap_or_else(|e| e.into_inner());
         let picks = guard.as_ref().expect("the cache is made");
         assert!(!picks.contains_key(&gone), "the destroyed heap's picks must go");
         assert!(picks.contains_key(&kept), "another heap's picks must stay");
