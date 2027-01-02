@@ -158,7 +158,7 @@ Use the [benchmark protocol](docs/benchmarking.md) when comparing settings, and 
 
 **Shipped in 0.9.27:** CPU-side lock fast paths, worker scaling and hash-map cleanups (#50, #82, #113-#118, #121, #124-#126, #129-#131, #134-#135, #137, #141, #144, #146, #148, #150-#151, #153-#154, #156-#158, #163, #166, #168, #170, #173), frame-rate target multiplier clamp and persisted settled rungs (#161, #164, #171), and the indirect-barrier diagnostic (#138), plus the 0.9.26 items. See the [0.9.27 changelog](CHANGELOG.md#0927-2-january-2027).
 
-**Merged, not released:** Shader translation now uses FxHash collections in several analysis passes, including IR liveness, scalar-copy tracking and wave simulation. GPU copyback and memory tracking also use faster hash collections. The shader and GPU library suites passed; in-game impact has not been measured. The launcher updater also preserves a destination folder that appears during installation (covered by a Windows regression test). See [Unreleased](CHANGELOG.md#unreleased-after-0927).
+**Merged, not released:** Shader translation now uses FxHash collections in several analysis passes, including IR liveness, scalar-copy tracking and wave simulation. GPU copyback and memory tracking also use faster hash collections. DirectStorage scheduling, streaming diagnostics, and async call tracking also use FxHash. The shader, GPU and HLE library suites passed. In-game performance remains unmeasured. The launcher updater also preserves a destination folder that appears during installation (covered by a Windows regression test). See [Unreleased](CHANGELOG.md#unreleased-after-0927).
 
 **Draft PRs and experiments (not merged, not in a release):**
 
