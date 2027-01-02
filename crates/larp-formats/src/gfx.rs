@@ -6,6 +6,31 @@
 //! does not interpret scripts, fonts, bitmaps or placement matrices.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+#[derive(Default)]
+struct U16Hasher(u64);
+
+impl Hasher for U16Hasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u16(&mut self, i: u16) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(i)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastU16Map<V> = HashMap<u16, V, BuildHasherDefault<U16Hasher>>;
 use std::ops::Range;
 
 /// Tag codes of the SWF tag stream.
@@ -393,7 +418,7 @@ impl<'a> Movie<'a> {
     #[must_use]
     pub fn replace_shapes(&self, bodies: &[ShapeBody]) -> Option<Vec<u8>> {
         let counts = &self.shape_counts;
-        let mut by_id = HashMap::with_capacity(bodies.len());
+        let mut by_id = FastU16Map::with_capacity_and_hasher(bodies.len(), Default::default());
         for body in bodies {
             if counts.get(&body.id) != Some(&1) || by_id.insert(body.id, body).is_some() {
                 return None;
@@ -476,7 +501,7 @@ impl<'a> Movie<'a> {
             let from = copy.from;
             let body = from.defined(DEFINE_SPRITE, copy.sprite)?;
             let mut sprite = body.to_vec();
-            let mut renamed: HashMap<u16, u16> = HashMap::new();
+            let mut renamed: FastU16Map<u16> = FastU16Map::default();
             for tag in tags(body, 4..body.len())? {
                 // The tag's own bytes: a field past them is the next tag's.
                 let own = body.get(tag.body.clone())?;
