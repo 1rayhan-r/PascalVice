@@ -1790,16 +1790,17 @@ pub(crate) fn shared(mut p: Pending) -> Arc<Pending> {
 
 /// A weak entry pins the allocation identity without retaining any PSO.
 /// Only retained pipelines enter the index, before made becomes visible.
-static PIPELINE_NAMES: Mutex<Option<HashMap<u64, std::sync::Weak<str>>>> = Mutex::new(None);
+static PIPELINE_NAMES: std::sync::RwLock<Option<crate::host::FastMap<u64, std::sync::Weak<str>>>> =
+    std::sync::RwLock::new(None);
 
 fn index_pipeline_name(name: &Arc<str>) {
-    let mut names = PIPELINE_NAMES.lock().unwrap_or_else(|e| e.into_inner());
-    names.get_or_insert_with(HashMap::new).insert(super::pipeline_id(name), Arc::downgrade(name));
+    let mut names = PIPELINE_NAMES.write().unwrap_or_else(|e| e.into_inner());
+    names.get_or_insert_with(Default::default).insert(super::pipeline_id(name), Arc::downgrade(name));
 }
 
 /// Diagnostic lookup only. Never block a crash report behind a compiler.
 pub(super) fn pipeline_name(id: u64) -> Option<Arc<str>> {
-    PIPELINE_NAMES.try_lock().ok()?.as_ref()?.get(&id)?.upgrade()
+    PIPELINE_NAMES.try_read().ok()?.as_ref()?.get(&id)?.upgrade()
 }
 
 /// Hands `p` to the workers unless it is queued or made, or one of its
