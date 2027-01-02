@@ -355,6 +355,25 @@ fn copy_shaders(from: &Folders, to: &Path, free: Option<u64>) {
     }
 }
 
+/// Refuses an update that cannot fit, before anything is downloaded: the ZIP,
+/// the unpacked release (releases so far unpack to 1.8 times their ZIP, taken
+/// as double here) and the copied saves are on the drive at the same time.
+/// Where the room cannot be told, the update is tried.
+fn check_room(from: &Folders, offer: &Offer, free: Option<u64>) -> io::Result<()> {
+    let needed = offer.bytes * 3 + size(&from.root.join("data")).unwrap_or(0);
+    match free {
+        Some(free) if free < needed => Err(io::Error::new(
+            io::ErrorKind::StorageFull,
+            format!(
+                "The update needs about {} MB free on the launcher's drive; {} MB is free. Nothing was downloaded.",
+                needed.div_ceil(1 << 20),
+                free >> 20
+            ),
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// The bytes of all files in a folder; `None` if a part cannot be read.
 fn size(folder: &Path) -> Option<u64> {
     fs::read_dir(folder).ok()?.try_fold(0, |sum, item| {
@@ -407,6 +426,7 @@ pub fn install(from: &Folders, offer: &Offer) -> io::Result<PathBuf> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
+    check_room(from, offer, crate::system::free_space(parent))?;
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -733,6 +753,29 @@ mod tests {
         assert!(!other.join("engine/meshemu/cache").exists(), "models of another converter");
         assert!(!full.join("cache").exists(), "no room on the drive");
         assert!(old.root.join("cache/shaders/00/a").is_file());
+    }
+
+    #[test]
+    fn an_update_that_cannot_fit_is_refused_with_the_room_it_needs() {
+        let t = temp();
+        let old = Folders { root: t.0.clone() };
+        let offer = Offer {
+            version: "0.10.0".into(),
+            bytes: 100 << 20,
+            url: String::new(),
+            digest: String::new(),
+        };
+        let zip_and_release = 300 << 20;
+        assert!(check_room(&old, &offer, Some(zip_and_release)).is_ok());
+        assert!(check_room(&old, &offer, None).is_ok(), "unknown room");
+        // The saves are copied too.
+        fs::create_dir_all(t.0.join("data/slot")).unwrap();
+        fs::write(t.0.join("data/slot/save"), "12345").unwrap();
+        assert!(check_room(&old, &offer, Some(zip_and_release + 5)).is_ok());
+        let why = check_room(&old, &offer, Some(zip_and_release + 4)).unwrap_err();
+        assert_eq!(why.kind(), io::ErrorKind::StorageFull);
+        assert!(why.to_string().contains("about 301 MB free"), "{why}");
+        assert!(why.to_string().contains("300 MB is free"), "{why}");
     }
 
     #[test]
