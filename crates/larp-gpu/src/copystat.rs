@@ -2,7 +2,7 @@
 //! ranges, how often, of what memory) and what limits their rate, logged
 //! with the frame-rate line.
 
-use std::collections::HashMap;
+use crate::host::FastMap as HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
@@ -160,7 +160,7 @@ static WHOLE: Mutex<Option<HashMap<(usize, usize), (u64, u64)>>> = Mutex::new(No
 pub(crate) fn whole(src: usize, len: usize, us: u64) {
     add(C::WholeUs, us);
     let mut map = WHOLE.lock().unwrap_or_else(|e| e.into_inner());
-    let e = map.get_or_insert_with(HashMap::new).entry((src, len)).or_insert((0, 0));
+    let e = map.get_or_insert_with(HashMap::default).entry((src, len)).or_insert((0, 0));
     e.0 += 1;
     e.1 += us;
 }
@@ -254,7 +254,7 @@ pub(crate) fn where_wanted(op: &str) -> Option<String> {
 /// What a command of a slowest program binds ([`where_wanted`]).
 pub(crate) fn where_note(key: String, text: String) {
     let mut seen = WHERE_SEEN.lock().unwrap_or_else(|e| e.into_inner());
-    let e = seen.get_or_insert_with(HashMap::new).entry(key).or_insert((String::new(), 0));
+    let e = seen.get_or_insert_with(HashMap::default).entry(key).or_insert((String::new(), 0));
     e.0 = text;
     e.1 += 1;
 }
@@ -289,7 +289,7 @@ pub(crate) fn command_took(op: &str, ms: f64) {
         }
     }
     let mut by = COMMANDS_BY_WORK.lock().unwrap_or_else(|e| e.into_inner());
-    by.get_or_insert_with(HashMap::new).entry(command_key(op)).or_default().merge(sample);
+    by.get_or_insert_with(HashMap::default).entry(command_key(op)).or_default().merge(sample);
 }
 
 /// What a command's note is summed under: its pipeline (`[compute ...]`,
@@ -351,7 +351,7 @@ pub(crate) fn card_waited(us: u64, what: impl FnOnce() -> String) {
     let text = what();
     {
         let mut by = WAITS_BY_WORK.lock().unwrap_or_else(|e| e.into_inner());
-        let e = by.get_or_insert_with(HashMap::new).entry(text.clone()).or_insert((0, 0));
+        let e = by.get_or_insert_with(HashMap::default).entry(text.clone()).or_insert((0, 0));
         e.0 += 1;
         e.1 += us;
     }
@@ -370,7 +370,7 @@ static COMPARED: Mutex<Option<HashMap<(usize, usize), (u64, u64)>>> = Mutex::new
 pub(crate) fn compared(src: usize, len: usize, written: usize) {
     crate::regions::compared(src, len, written);
     let mut map = COMPARED.lock().unwrap_or_else(|e| e.into_inner());
-    let e = map.get_or_insert_with(HashMap::new).entry((src, len)).or_insert((0, 0));
+    let e = map.get_or_insert_with(HashMap::default).entry((src, len)).or_insert((0, 0));
     e.0 += 1;
     e.1 += written as u64;
 }
@@ -380,7 +380,7 @@ pub(crate) fn range(src: usize, len: usize, us: u64, kind: u32) {
     crate::regions::refreshed(src, len, us);
     let mut map = RANGES.lock().unwrap_or_else(|e| e.into_inner());
     let e = map
-        .get_or_insert_with(HashMap::new)
+        .get_or_insert_with(HashMap::default)
         .entry((src, len))
         .or_insert((0, 0, 0, kind));
     e.0 += 1;
@@ -629,7 +629,7 @@ fn log_memory_map() {
         at = next;
     }
     // Each allocation's whole size, reserved parts included.
-    let mut whole: HashMap<usize, usize> = HashMap::new();
+    let mut whole: HashMap<usize, usize> = HashMap::default();
     for r in &regions {
         *whole.entry(r.0).or_default() += r.2;
     }
@@ -693,14 +693,14 @@ fn log_memory_map() {
     // owners (the pipeline library's file to the byte, a snapshot buffer
     // of a title heap's size, the driver's blocks). Committed bytes by
     // allocation first, then allocations by (kind, whole size).
-    let mut by_allocation: HashMap<usize, (usize, u64)> = HashMap::new();
+    let mut by_allocation: HashMap<usize, (usize, u64)> = HashMap::default();
     for r in regions.iter().filter(|r| r.3) {
         let k = kind(r);
         if k == 5 || k == 6 {
             by_allocation.entry(r.0).or_insert((k, 0)).1 += r.2 as u64;
         }
     }
-    let mut groups: HashMap<(usize, usize), (u64, u64)> = HashMap::new();
+    let mut groups: HashMap<(usize, usize), (u64, u64)> = HashMap::default();
     for (base, &(k, bytes)) in &by_allocation {
         let group = groups.entry((k, whole.get(base).copied().unwrap_or(0))).or_default();
         group.0 += 1;

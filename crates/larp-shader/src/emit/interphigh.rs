@@ -19,6 +19,9 @@
 //!   to 16 bits, written into the op_sel[3] half with the other kept.
 
 use std::collections::{BTreeMap, HashSet};
+use std::hash::BuildHasherDefault;
+
+type FxHashSet<K> = HashSet<K, BuildHasherDefault<super::bitcode::FxHasher>>;
 use std::sync::Mutex;
 
 use crate::gfx10::Fields;
@@ -94,7 +97,7 @@ struct Tally {
     by_stage: BTreeMap<HwStage, Counts>,
     /// The programs scanned (by hash): a program translated twice (its
     /// quad mask variant, another form) is counted once.
-    seen: HashSet<u64>,
+    seen: FxHashSet<u64>,
 }
 
 static TALLY: Mutex<Option<Tally>> = Mutex::new(None);
@@ -105,7 +108,7 @@ pub(super) fn scan(hash: u64, stage: HwStage, p: &Program) {
         return;
     }
     let mut t = TALLY.lock().unwrap_or_else(|e| e.into_inner());
-    let t = t.get_or_insert_with(|| Tally { by_stage: BTreeMap::new(), seen: HashSet::new() });
+    let t = t.get_or_insert_with(|| Tally { by_stage: BTreeMap::new(), seen: FxHashSet::default() });
     if !t.seen.insert(hash) {
         return;
     }

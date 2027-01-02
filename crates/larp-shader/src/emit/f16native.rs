@@ -21,6 +21,9 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
+use std::hash::BuildHasherDefault;
+
+type FxHashSet<K> = HashSet<K, BuildHasherDefault<super::bitcode::FxHasher>>;
 use std::hash::{Hash, Hasher};
 use std::sync::Mutex;
 
@@ -181,7 +184,7 @@ struct Program {
 
 #[derive(Default)]
 struct Tally {
-    seen: HashSet<u64>,
+    seen: FxHashSet<u64>,
     programs: u64,
     total: Sites,
     with_sites: Vec<Program>,

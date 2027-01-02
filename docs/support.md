@@ -39,7 +39,7 @@ For a manual upgrade from PascalVODKA, download and extract the new release into
 | --- | --- |
 | Does not launch or stays on shader preparation | Report whether it is a fresh or warmed cache, how long it ran, the last progress message, and relevant lines from `logs\last.log`. If using a CPU without AVX2, see the [legacy CPU guide](legacy-avx1-cpu.md) and check `logs\translate.log`. |
 | Freeze or exit with `0x887A0006` | Record exact time in the world, scene, driver, and whether **Hang workaround** was on. It is off by default, can cost about 16% FPS in the recorded 1080 Ti test, and is not a fix. If you can safely retry, add `LARP_D3D12_DRED = 1` to `PascalVice.ini` (`PascalVODKA.ini` in 0.9.22) and keep a redacted excerpt around the error. For indirect-draw stops, see [Indirect-draw hang capture](#indirect-draw-hang-capture-0927-and-later). |
-| White specks or blue haze indoors | Report location, time of day, lighting preset, and matched captures if possible. No verified fix is available in 0.9.22. |
+| White specks, bright smoke or blue haze indoors | Add `LARP_AMBIENT_ALPHA_AIR = 1` to `PascalVice.ini`. It removed floating white specks in our test room and made gun smoke much thinner for one player; it is off by default because they also found daytime smoke looked a little worse. It is not a verified fix for the blue haze. If the problem stays, report location, time of day, lighting preset, and matched captures if possible. |
 | Lower FPS or changed image quality | Include output and render resolution, upscaler and mode, frame generation, and target FPS. Disable the frame-rate target for a fixed-settings comparison. Read the [benchmark protocol](benchmarking.md). |
 | Late textures, missing roads or freezes while driving | Storage streaming is the first thing to check. A hard drive can cause this even on a fast GPU; lower **Textures**, resolution and **Traffic and people** on 4 GB cards, and see [HDD storage and late textures](#hdd-storage-and-late-textures). |
 | Unsupported GPU | A GTX 1080 Ti result does not generalise to every GPU. The RX 580 and other GPUs without enhanced barriers are not supported by 0.9.22. |
@@ -79,24 +79,31 @@ Measured on a GTX 1080 Ti unless noted. Other cards can behave differently.
 **The card stops with `0x887A0006`**
 
 - The cause is not known and there is no fix yet. It has been reported on GTX 1070, 1080 and 1080 Ti cards.
-- If it happens to you, set **Hang workaround** to **On** in the launcher. It makes the card wait after every 8 emulated mesh draws (`LARP_MESH_DRAIN = all:8`). Three GTX 1080 Ti owners played longer or got past a crashing scene with it, but it is not proven to prevent the crash.
+- If it happens to you, set **Hang workaround** to **On** in the launcher. It makes the card wait after every 8 emulated mesh draws (`LARP_MESH_DRAIN = all:8`). Three GTX 1080 Ti owners played longer or got past a crashing scene with it, but it is not proven to prevent the crash. The crash has also happened with it on: public logs show that on a GTX 1070, a GTX 1080 and a GTX 1080 Ti.
 - It costs frame rate: a frame took 40.8 ms without it and 44.2 ms with it in one spot. An earlier test lost about 16% FPS.
 - `LARP_MESH_DRAIN = all:32` costs almost nothing, but it did not hold: one player's card still stopped twice with it.
 - `LARP_MESH_INDEXED = 0` is not a fix either. One player crashed later with it, but still crashed.
+- One GTX 1080 owner reports no crash with **Frame-rate target** set to 60, which makes the game render smaller, while at Quality+ it closed within minutes ([#285](https://github.com/CheatoOfficial/PascalVice/issues/285)). That is one player's report, not a tested fix.
 
 **Long stops on the first start.** Some of the game's graphics pipelines are built the first time they are drawn, and the game waits for them. This can stop the picture for several seconds in a new install. It is much rarer once an install has drawn a place before.
 
 **Freezes with a frame-rate target.** Each time the target lowers the render scale, the picture can stand still for 1.1 to 1.4 seconds. Turn **Frame-rate target** off if this bothers you. With the same target configuration and frame generator, later starts restore the settled rungs from `data\target-state.txt` instead of stepping again; the first run with a new configuration can still step.
 
-**Keep a minimum upscaler mode with a frame-rate target.** If the target trades too much detail for too little speed, choose Quality or Quality+ as your starting mode. Add this setting to `PascalVice.ini` beside the launcher before starting.
+**Keep a minimum upscaler mode with a frame-rate target.** If the target trades too much detail for too little speed, set the softest upscaling it may use. Add this line to `PascalVice.ini` beside the launcher before starting (after 0.9.27):
+
+```ini
+LARP_TARGET_LOWEST = balanced
+```
+
+It takes `quality`, `balanced` or `performance`. The target stops lowering the render scale there and goes on with the detail steps, such as LOD. It may settle below the frame rate you asked for. If **Upscaling** already starts at or below that mode, the target leaves the render scale alone. Remove the line to return to the default, which goes down to Ultra performance.
+
+On 0.9.27 and earlier, or to choose every step yourself, write the list of steps instead. It replaces the default render-scale and detail steps, so this one also skips the LOD changes:
 
 ```ini
 LARP_TARGET_LADDER = upscaler_mode=balanced;upscaler_mode=performance
 ```
 
-The target can step down to Performance. This list replaces the default render-scale and detail steps, so it skips Ultra performance and later changes such as lowering LOD. To stop at Balanced, use only `upscaler_mode=balanced`. The target may settle below the requested frame rate. Each render-scale change can still pause the picture.
-
-Remove the line to return to the default steps. Changing the list prevents the old settled settings from being restored on the next launch. For a fixed-quality comparison, turn **Frame-rate target** off.
+Each render-scale change can still pause the picture. For a fixed-quality comparison, turn **Frame-rate target** off.
 
 **Bright specks indoors by day.** These are floating dust lit too strongly. A limit on that light removed them in one motel room and is being tested; it is not in 0.9.22.
 
