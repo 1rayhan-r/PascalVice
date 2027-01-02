@@ -729,7 +729,7 @@ impl Drop for Live {
 /// [`LOG`] ranges are kept as (batch sequence, start, end). A batch
 /// enters and leaves the log as a unit.
 static SEQ: Apart<AtomicU64> = Apart(AtomicU64::new(0));
-static CHANGES: Mutex<VecDeque<(u64, u64, u64)>> = Mutex::new(VecDeque::new());
+static CHANGES: std::sync::RwLock<VecDeque<(u64, u64, u64)>> = std::sync::RwLock::new(VecDeque::new());
 
 /// Buffer-only readers need no cache-line traffic from texture streaming.
 /// Adapted from recompdev/tequila 49973e7 (GPL-3.0), larp-more-better
@@ -872,7 +872,7 @@ fn invalidate(ranges: impl Iterator<Item = (u64, u64)> + Clone, buffer: bool) {
         return;
     }
     {
-        let mut log = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+        let mut log = CHANGES.write().unwrap_or_else(|e| e.into_inner());
         // A bind that has seen the new shared stamp must also see the
         // corresponding buffer invalidation when it samples buffer_seq.
         if buffer {
@@ -1012,7 +1012,7 @@ pub(crate) fn changes_in(after: u64, upto: u64) -> Option<Vec<(u64, u64)>> {
     if upto <= after {
         return Some(Vec::new());
     }
-    let log = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+    let log = CHANGES.read().unwrap_or_else(|e| e.into_inner());
     if log.front()?.0 > after + 1 || log.back()?.0 < upto {
         return None;
     }
@@ -1035,7 +1035,7 @@ pub(crate) type Answer<'a> = ((&'a Arc<crate::shadow::Shadow>, u64, u64), u64, (
 /// Whether a change told after `stamp` met `[start, end)`; true too if the
 /// log no longer has them all.
 pub(crate) fn met_since(stamp: u64, (start, end): (u64, u64)) -> bool {
-    let log = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+    let log = CHANGES.read().unwrap_or_else(|e| e.into_inner());
     met_in(&log, stamp, (start, end))
 }
 
