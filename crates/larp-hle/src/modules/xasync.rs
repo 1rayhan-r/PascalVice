@@ -999,9 +999,33 @@ impl Call {
     }
 }
 
+#[derive(Default)]
+struct PtrHasher(u64);
+
+impl std::hash::Hasher for PtrHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.0 = (self.0.rotate_left(5) ^ (i as u64)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type CallMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<PtrHasher>>;
+
 /// Both addresses identify the same call until consumption. The private
 /// address remains registered through the last provider's cleanup.
-static CALLS: LazyLock<std::sync::RwLock<HashMap<usize, Arc<Call>>>> = LazyLock::new(Default::default);
+static CALLS: LazyLock<std::sync::RwLock<CallMap<usize, Arc<Call>>>> = LazyLock::new(Default::default);
 static CALLS_COUNT: AtomicUsize = AtomicUsize::new(0);
 
 fn call(block: *mut AsyncBlock) -> Option<Arc<Call>> {
