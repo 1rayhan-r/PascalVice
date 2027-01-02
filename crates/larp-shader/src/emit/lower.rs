@@ -1312,8 +1312,9 @@ struct FoldedLatch {
 /// Walk backwards from *every* reachable back edge, stopping at the
 /// header. Reaching entry without crossing the header proves a bypass:
 /// its counter does not dominate the entire loop. Never fold that loop.
-fn natural_loop_nodes(p: &Program, rpo: &[usize], header: usize) -> Option<HashSet<usize>> {
-    let mut nodes = HashSet::from([header]);
+fn natural_loop_nodes(p: &Program, rpo: &[usize], header: usize) -> Option<FxHashSet<usize>> {
+    let mut nodes = FxHashSet::default();
+    nodes.insert(header);
     let mut work = vec![header];
     while let Some(b) = work.pop() {
         for &q in &p.blocks[b].preds {
@@ -1339,9 +1340,9 @@ fn plan_latches(
     exits: &[LaneExit],
     rpo: &[usize],
     counted: impl Fn(usize) -> bool,
-) -> HashMap<usize, FoldedLatch> {
-    let mut loops = HashMap::new();
-    let mut guards = HashMap::new();
+) -> FxHashMap<usize, FoldedLatch> {
+    let mut loops = FxHashMap::default();
+    let mut guards = FxHashMap::default();
     for (latch, block) in p.blocks.iter().enumerate() {
         let LaneExit::Jump(header) = exits[latch] else { continue };
         if rpo[latch] == usize::MAX || rpo[header] >= rpo[latch] || !counted(header) {
@@ -1590,7 +1591,7 @@ struct Lower<'a> {
     /// Loop headers' iteration counters (see [`LOOP_LIMIT`]): the phi by
     /// IR block, and its incoming (value, DXIL block) pairs.
     counters: HashMap<usize, (V, Vec<(V, usize)>)>,
-    latch_guards: HashMap<usize, FoldedLatch>,
+    latch_guards: FxHashMap<usize, FoldedLatch>,
     latch_next: HashMap<usize, V>,
     report_loop: bool,
     loop_limit: u32,
@@ -4353,7 +4354,7 @@ impl<'a> Lower<'a> {
             section_out: HashSet::new(),
             code_table: None,
             counters: HashMap::new(),
-            latch_guards: HashMap::new(),
+            latch_guards: FxHashMap::default(),
             latch_next: HashMap::new(),
             report_loop: false,
             loop_limit: LOOP_LIMIT,
