@@ -15,6 +15,11 @@
 //! sweep that did not hand settings back between its steps: not to be trusted.
 //! `LARP_TARGET_LADDER=<key>=<choice>;...` puts another in its place.
 //!
+//! `LARP_TARGET_LOWEST=<render scale>` (`quality`, `balanced`, `performance`)
+//! is the softest render scale the target may choose; the quality rungs still
+//! follow it. A game held back by the processor gains little from a softer
+//! picture, and only the player can say when it is not worth it (#203).
+//!
 //! A change of render scale makes the title build its targets anew, and the
 //! picture stands still for it: 1.1 to 1.4 s after 8 of 11 such steps in our
 //! logs (GTX 1080 Ti, 2026-12-30), and next to nothing after the others'. So
@@ -66,14 +71,21 @@ const RENDER: &[(&str, f64)] = &[
     ("ultra performance", 1.0 / 3.0),
 ];
 
-/// The render-scale rungs below `scale` (`LARP_UPSCALER_SCALE`); with no
-/// scale known, only the last.
-fn render_rungs(scale: Option<f64>) -> Vec<(String, String)> {
-    let last = RENDER.len() - 1;
+/// The place in [`RENDER`] of `LARP_TARGET_LOWEST`; `None` for a name that is
+/// not there.
+fn lowest_render(asked: &str) -> Option<usize> {
+    let asked = asked.trim().replace(['_', '-'], " ");
+    RENDER.iter().position(|(k, _)| k.eq_ignore_ascii_case(&asked))
+}
+
+/// The render-scale rungs below `scale` (`LARP_UPSCALER_SCALE`), down to the
+/// one at `lowest` in [`RENDER`]; with no scale known, only that one.
+fn render_rungs(scale: Option<f64>, lowest: usize) -> Vec<(String, String)> {
     RENDER
         .iter()
         .enumerate()
-        .filter(|&(i, &(_, s))| scale.map_or(i == last, |now| s < now - 0.01))
+        .take(lowest + 1)
+        .filter(|&(i, &(_, s))| scale.map_or(i == lowest, |now| s < now - 0.01))
         .map(|(_, &(k, _))| ("upscaler_mode".to_owned(), k.to_owned()))
         .collect()
 }
@@ -132,7 +144,7 @@ struct Target {
 static TARGET: Mutex<Option<Target>> = Mutex::new(None);
 static READ: std::sync::Once = std::sync::Once::new();
 
-fn ladder(asked: Option<&str>, scale: Option<f64>) -> Vec<(String, String)> {
+fn ladder(asked: Option<&str>, scale: Option<f64>, lowest: usize) -> Vec<(String, String)> {
     let parsed: Vec<(String, String)> = asked
         .into_iter()
         .flat_map(|s| s.split(';'))
@@ -143,7 +155,7 @@ fn ladder(asked: Option<&str>, scale: Option<f64>) -> Vec<(String, String)> {
         })
         .collect();
     if parsed.is_empty() {
-        let mut all = render_rungs(scale);
+        let mut all = render_rungs(scale, lowest);
         all.extend(LADDER.iter().map(|&(k, v)| (k.to_owned(), v.to_owned())));
         all
     } else {
@@ -419,7 +431,19 @@ fn start(now: Instant) {
     let shown = fps(var("LARP_TARGET_SHOWN").as_deref());
     let rendered = fps(var("LARP_TARGET_FPS").as_deref());
     let scale = var("LARP_UPSCALER_SCALE").and_then(|s| s.trim().parse::<f64>().ok());
-    let mut ladder = ladder(var("LARP_TARGET_LADDER").as_deref(), scale);
+    let lowest = var("LARP_TARGET_LOWEST").filter(|v| !v.trim().is_empty()).and_then(|v| {
+        let found = lowest_render(&v);
+        if found.is_none() && (shown.is_some() || rendered.is_some()) {
+            tracing::warn!("LARP_TARGET_LOWEST={v}: not one of quality, balanced, performance, ultra performance; left out");
+        }
+        found
+    });
+    if let Some(lowest) = lowest
+        && (shown.is_some() || rendered.is_some())
+    {
+        tracing::info!("frame-rate target: render scale no lower than {}", RENDER[lowest].0);
+    }
+    let mut ladder = ladder(var("LARP_TARGET_LADDER").as_deref(), scale, lowest.unwrap_or(RENDER.len() - 1));
     let state = state_path().map(|path| StateStore { path, identity: StateIdentity::from_env() });
     let mut restored = None;
     let (want_us, shown_from) = match (shown, rendered) {
@@ -607,7 +631,7 @@ mod tests {
 
     #[test]
     fn far_over_the_target_two_render_scales_go_in_one_step() {
-        let ladder = ladder(None, Some(0.8));
+        let ladder = ladder(None, Some(0.8), RENDER.len() - 1);
         let want = 1e6 / 30.0;
         assert_eq!(rungs_down(&ladder, 0, 39_700.0, want), 2);
         assert_eq!(rungs_down(&ladder, 0, 36_400.0, want), 1);
@@ -640,7 +664,7 @@ mod tests {
         assert!(frame_rungs(4).is_empty());
         // 120 shown from 2x: 60 rendered wanted; at 3x, 40; at 4x, 30.
         let mut ladder = frame_rungs(2);
-        ladder.extend(super::ladder(None, Some(0.8)));
+        ladder.extend(super::ladder(None, Some(0.8), RENDER.len() - 1));
         let t = Target { want_us: 1e6 * 2.0 / 120.0, shown_from: Some(2), shown_most: Some(4), ladder, taken: 0, from: Instant::now(), times: Vec::new(), drawn: 0, lost: None, skipped: 0, fitted: true, state: None };
         assert!((t.want_at(0) - 1e6 / 60.0).abs() < 1.0);
         assert!((t.want_at(1) - 1e6 / 40.0).abs() < 1.0);
@@ -668,19 +692,40 @@ mod tests {
         assert_eq!(fps(Some(" 60 ")), Some(60.0));
         assert_eq!(fps(Some("0")), None);
         assert_eq!(fps(Some("x")), None);
-        assert_eq!(ladder(None, None).len(), LADDER.len() + 1);
-        assert_eq!(ladder(Some("a=1; b=low ;bad"), None), vec![("a".into(), "1".into()), ("b".into(), "low".into())]);
+        assert_eq!(ladder(None, None, RENDER.len() - 1).len(), LADDER.len() + 1);
+        assert_eq!(ladder(Some("a=1; b=low ;bad"), None, RENDER.len() - 1), vec![("a".into(), "1".into()), ("b".into(), "low".into())]);
     }
 
     #[test]
     fn render_rungs_only_go_below_the_starting_scale() {
-        let names = |scale| render_rungs(scale).into_iter().map(|(_, v)| v).collect::<Vec<_>>();
+        let names = |scale| render_rungs(scale, RENDER.len() - 1).into_iter().map(|(_, v)| v).collect::<Vec<_>>();
         assert_eq!(names(None), ["ultra performance"]);
         assert_eq!(names(Some(0.8)), ["quality", "balanced", "performance", "ultra performance"]);
         assert_eq!(names(Some(0.667)), ["balanced", "performance", "ultra performance"]);
         assert_eq!(names(Some(0.5)), ["ultra performance"]);
-        assert_eq!(ladder(None, Some(1.0)).len(), LADDER.len() + 4);
-        assert_eq!(ladder(Some("a=b"), Some(1.0)).len(), 1);
+        assert_eq!(ladder(None, Some(1.0), RENDER.len() - 1).len(), LADDER.len() + 4);
+        assert_eq!(ladder(Some("a=b"), Some(1.0), RENDER.len() - 1).len(), 1);
+    }
+
+    #[test]
+    fn the_lowest_render_scale_is_the_players() {
+        let names = |scale, lowest: &str| {
+            render_rungs(scale, lowest_render(lowest).unwrap()).into_iter().map(|(_, v)| v).collect::<Vec<_>>()
+        };
+        assert_eq!(names(Some(0.8), "balanced"), ["quality", "balanced"]);
+        assert_eq!(names(Some(0.8), " Ultra_Performance "), ["quality", "balanced", "performance", "ultra performance"]);
+        // The game starts at or below the lowest: no render-scale rung at all.
+        assert!(names(Some(0.58), "balanced").is_empty());
+        assert!(names(Some(0.5), "quality").is_empty());
+        // No starting scale known: the lowest itself, never one below it.
+        assert_eq!(names(None, "performance"), ["performance"]);
+        assert_eq!(lowest_render("560x320"), None);
+        // The quality rungs still follow.
+        let l = ladder(None, Some(0.8), 1);
+        assert_eq!(l.len(), 2 + LADDER.len());
+        assert_eq!(l[2].0, "lod_scale");
+        // A ladder of the player's own stands as written.
+        assert_eq!(ladder(Some("upscaler_mode=performance"), Some(0.8), 0).len(), 1);
     }
 
     #[test]
@@ -706,7 +751,7 @@ mod tests {
 
     #[test]
     fn shown_target_clamps_to_the_multiplier_the_generator_shows() {
-        let base = super::ladder(None, Some(0.8));
+        let base = super::ladder(None, Some(0.8), RENDER.len() - 1);
         // Asked for 3x on MVFG/FSR (2x at most): the 4x rung is left out and
         // the shown target aims at 2x (60 shown from 2x -> 33.3 ms rendered),
         // not at the requested 3x (50 ms), which the generator never shows.
@@ -733,7 +778,7 @@ mod tests {
 
         // Asked for 4x on a 2x generator: there is no rung above it to drop,
         // yet the requested start multiplier must still be clamped to 2x.
-        let ladder = super::ladder(None, Some(0.8));
+        let ladder = super::ladder(None, Some(0.8), RENDER.len() - 1);
         let t = Target {
             want_us: 1e6 * 4.0 / 60.0,
             shown_from: Some(4),
@@ -784,7 +829,7 @@ mod tests {
             resolution: "1920x1080".into(),
         };
         let mut raw = frame_rungs(2);
-        raw.extend(super::ladder(None, Some(0.8)));
+        raw.extend(super::ladder(None, Some(0.8), RENDER.len() - 1));
         let mut fitted = raw.clone();
         assert_eq!(fit_frame_rungs(&mut fitted, 0, 2), 2);
         let taken = 4;
@@ -819,8 +864,12 @@ mod tests {
         assert!(restored_state(&raw, &read, &other, Some(2)).is_none());
         let other_res = StateIdentity { resolution: "2560x1440".into(), ..identity.clone() };
         assert!(restored_state(&raw, &read, &other_res, Some(2)).is_none());
-        let shorter = super::ladder(None, Some(0.667));
+        let shorter = super::ladder(None, Some(0.667), RENDER.len() - 1);
         assert!(restored_state(&shorter, &read, &identity, Some(2)).is_none());
+        // Nor does one settled below a lowest render scale set since.
+        let mut floored = frame_rungs(2);
+        floored.extend(super::ladder(None, Some(0.8), 1));
+        assert!(restored_state(&floored, &read, &identity, Some(2)).is_none());
         let mut stale = saved.clone();
         stale.settings[0].1 = "performance".into();
         assert!(restored_state(&raw, &stale, &identity, Some(2)).is_none());
@@ -833,7 +882,7 @@ mod tests {
 
     #[test]
     fn stepping_back_returns_to_the_rung_before() {
-        let l = ladder(None, Some(0.8));
+        let l = ladder(None, Some(0.8), RENDER.len() - 1);
         let n = RENDER.len();
         assert_eq!(back(&l, 0), ("upscaler_mode".to_owned(), "default".to_owned()));
         assert_eq!(back(&l, 1), ("upscaler_mode".to_owned(), "quality".to_owned()));
@@ -843,12 +892,12 @@ mod tests {
 
     #[test]
     fn render_scale_goes_down_before_quality() {
-        let l = ladder(None, Some(0.667));
+        let l = ladder(None, Some(0.667), RENDER.len() - 1);
         let last_scale = l.iter().rposition(|(k, _)| k == "upscaler_mode");
         let first_quality = l.iter().position(|(k, _)| k != "upscaler_mode");
         assert_eq!((last_scale, first_quality), (Some(2), Some(3)));
         assert_eq!(l.len(), 3 + LADDER.len());
         // Already at the softest scale: quality is all that is left.
-        assert_eq!(ladder(None, Some(1.0 / 3.0)).len(), LADDER.len());
+        assert_eq!(ladder(None, Some(1.0 / 3.0), RENDER.len() - 1).len(), LADDER.len());
     }
 }
