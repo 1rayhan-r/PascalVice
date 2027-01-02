@@ -827,7 +827,7 @@ struct Sum {
 }
 
 /// [`Sum`]s by mark name, per host queue.
-static SUMS: [Mutex<Option<std::collections::HashMap<String, Sum>>>; 2] = [const { Mutex::new(None) }; 2];
+static SUMS: [Mutex<Option<crate::host::FastMap<String, Sum>>>; 2] = [const { Mutex::new(None) }; 2];
 
 /// Adds a landed list's stretches to the sums of `queue`.
 fn sum(queue: usize, marks: &[Mark], t: &[u64]) {
@@ -895,7 +895,7 @@ struct Gaps {
     /// Before a submission's first list, when it was sent not read.
     unknown: Sum,
     /// `inside` and `sent`, by the last kind of work before the stretch.
-    after: std::collections::HashMap<String, Sum>,
+    after: crate::host::FastMap<String, Sum>,
 }
 
 impl Sum {
@@ -982,7 +982,7 @@ pub(crate) fn report() {
     let mut queues = [(0.0, 0); 2];
     // The draws again by the program of their last stage: one pixel
     // program is in many pipelines, each too light for the forty.
-    let mut last_stage: std::collections::HashMap<String, f64> = Default::default();
+    let mut last_stage: crate::host::FastMap<String, f64> = Default::default();
     // Per queue, by the waits put on it: how its submissions stood.
     let mut stood: Vec<String> = Vec::new();
     for queue in 0..2 {
@@ -1146,7 +1146,7 @@ pub(crate) fn pipeline(p: &crate::pipeline::host::HostPipeline) -> Cow<'static, 
     }))
 }
 
-type ProgramNames = std::collections::HashMap<String, String>;
+type ProgramNames = crate::host::FastMap<String, String>;
 
 /// Read hash<TAB>name pairs once, keeping the last nonempty name for each hash.
 fn program_names() -> &'static ProgramNames {
@@ -1213,7 +1213,7 @@ mod tests {
 
     #[test]
     fn program_lookup_preserves_names_and_reuses_the_output_buffer() {
-        let names = ProgramNames::from([("abcd".into(), "sky".into())]);
+        let names = ProgramNames::from_iter([("abcd".into(), "sky".into())]);
         let mut text = String::with_capacity(64);
         let buffer = text.as_ptr();
         for (hash, timed, expected) in [
