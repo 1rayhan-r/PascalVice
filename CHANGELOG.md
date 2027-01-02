@@ -10,7 +10,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 
 **Changed**
 
-- Shader translation uses FxHash collections in structuring, wave-uniformity analysis, spill rewriting, bitcode optimization, lane pairing, and lowering (#177-#183, #186, #187, #190, #192, #196, #198). PR #200 extends this to descriptor-uniformity memoization and mesh-barrier and LDS-read tracking. PR #205 uses FxHash for liveness and scalar-copy tracking in the IR skip-removal pass. Unit-tested (`larp-shader`: 359 passed, 8 ignored); no in-game speedup measured.
+- Shader translation uses FxHash collections in structuring, wave-uniformity analysis, spill rewriting, bitcode optimization, lane pairing, and lowering (#177-#183, #186, #187, #190, #192, #196, #198). PR #200 extends this to descriptor-uniformity memoization and mesh-barrier and LDS-read tracking. PR #205 uses FxHash for liveness and scalar-copy tracking in the IR skip-removal pass. The shader I/O, per-lane bit analysis, scalar-value analysis and wave simulation passes also use FxHash (#207, #210, #213, #214). Unit-tested (`larp-shader`: 359 passed, 8 ignored); no in-game speedup measured.
 
 **Fixed**
 
