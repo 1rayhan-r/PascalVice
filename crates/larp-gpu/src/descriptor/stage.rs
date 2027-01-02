@@ -419,7 +419,7 @@ struct SetInner {
 static SETS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 static SERIALS: AtomicU64 = AtomicU64::new(1);
 /// The sets not ended: what a change looks through ([`changed`]).
-static OPEN_SETS: Mutex<Vec<Weak<FrameSet>>> = Mutex::new(Vec::new());
+static OPEN_SETS: RwLock<Vec<Weak<FrameSet>>> = RwLock::new(Vec::new());
 /// The memory every set's views lie in, since the start: from the lowest
 /// start to the highest end. A change outside it looks through no set
 /// ([`changed`]).
@@ -434,7 +434,7 @@ impl FrameSet {
             filter: RangeFilter::new(),
             inner: Mutex::default(),
         });
-        let mut open = OPEN_SETS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut open = OPEN_SETS.write().unwrap_or_else(|e| e.into_inner());
         open.retain(|s| s.strong_count() > 0);
         open.push(Arc::downgrade(&set));
         set
@@ -785,7 +785,7 @@ pub(crate) fn mips_changed(handles: &[u64]) {
             count_n(N::Searched, searched);
         }
     }
-    if let Some(ranged) = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(ranged) = RANGED_PLACED.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let (looked, searched) = ranged.meeting_mips(handles, |_, kept| mark_met(kept));
         count_n(N::LookedPlaced, looked);
         count_n(N::Searched, searched);
@@ -837,7 +837,7 @@ pub(crate) fn placed_mips_changed(addresses: &[u64]) {
         return;
     }
     placed_textures_changed(addresses);
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     if let Some(named) = named.as_mut() {
         end_places(named, addresses.iter().copied().filter(|&at| at != u64::MAX));
     }
@@ -912,7 +912,7 @@ fn invalidate(ranges: impl Iterator<Item = (u64, u64)> + Clone, buffer: bool) {
     // Once a view: one met already was counted by the change that met it.
     // (After the count, as above. Nothing is dropped here: the index lets
     // go of a view only where its map does.)
-    if let Some(ranged) = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(ranged) = RANGED_PLACED.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         for (start, end) in ranges.clone() {
             let (looked, searched) = ranged.meeting(start, end, |_, kept| mark_met(kept));
             count_n(N::LookedPlaced, looked);
@@ -935,7 +935,7 @@ fn invalidate(ranges: impl Iterator<Item = (u64, u64)> + Clone, buffer: bool) {
     let mut stack_len = 0usize;
     let mut spill: Vec<Arc<FrameSet>> = Vec::new();
     {
-        let open = OPEN_SETS.lock().unwrap_or_else(|e| e.into_inner());
+        let open = OPEN_SETS.read().unwrap_or_else(|e| e.into_inner());
         for weak in open.iter() {
             if let Some(set) = weak.upgrade() {
                 if stack_len < stack_sets.len() {
@@ -1586,7 +1586,7 @@ struct Named {
     /// Entries never given out start here.
     next: u32,
 }
-static NAMED: Mutex<Option<Named>> = Mutex::new(None);
+static NAMED: std::sync::RwLock<Option<Named>> = std::sync::RwLock::new(None);
 
 /// The entry of [`PLACED_TABLE`] for the record words `key` of a view of
 /// what lies at `place` (a placed texture, a mip handle, a piece of a
@@ -1594,7 +1594,16 @@ static NAMED: Mutex<Option<Named>> = Mutex::new(None);
 /// generation. Called at the title's write of the
 /// view; none when the table is full.
 fn named(key: u64, place: u64) -> Option<(u32, u32)> {
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&found) = NAMED
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|named| named.by_record.get(&key))
+    {
+        count(N::NamedAgain);
+        return Some(found);
+    }
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     let named = named.get_or_insert_with(Named::default);
     if let Some(&found) = named.by_record.get(&key) {
         count(N::NamedAgain);
@@ -1628,7 +1637,7 @@ fn named(key: u64, place: u64) -> Option<(u32, u32)> {
 /// no lock a making holds: the view an entry holds goes at the next
 /// [`sweep`], or when the entry's next view is made.
 pub(crate) fn left(start: u64, end: u64) {
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     let Some(named) = named.as_mut() else { return };
     let places: Vec<u64> = named.by_place.range(start..end).map(|(place, _)| *place).collect();
     end_places(named, places);
@@ -1636,7 +1645,7 @@ pub(crate) fn left(start: u64, end: u64) {
 
 /// [`left`], of what `handles` named: mip handles released.
 pub(crate) fn left_handles(handles: &[u64]) {
-    let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut named = NAMED.write().unwrap_or_else(|e| e.into_inner());
     let Some(named) = named.as_mut() else { return };
     let places: smallvec::SmallVec<[u64; 32]> =
         handles.iter().copied().filter(|handle| named.by_place.contains_key(handle)).collect();
@@ -1674,12 +1683,12 @@ static SHARED: [RwLock<Option<Map<Arc<Kept>>>>; SHARDS] = [const { RwLock::new(N
 /// put into and taken out of the map (the map's lock first, then this one;
 /// [`changed`] takes this one alone). A view taken out is let go once this
 /// lock is let go, after it ended out of its map ([`retire`]).
-static RANGED_PLACED: Mutex<Option<Ranged<u64, Arc<Kept>>>> = Mutex::new(None);
+static RANGED_PLACED: RwLock<Option<Ranged<u64, Arc<Kept>>>> = RwLock::new(None);
 
 /// Takes the view kept under record words `key` out of [`RANGED_PLACED`],
 /// for the caller to let go. Called with the record's map locked.
 fn unranged(key: u64) -> Option<Arc<Kept>> {
-    RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_mut()?.remove(key)
+    RANGED_PLACED.write().unwrap_or_else(|e| e.into_inner()).as_mut()?.remove(key)
 }
 
 /// The map of [`SHARED`] the record `key` is in.
@@ -2658,7 +2667,7 @@ fn take_placed(i: u32, generation: u32, make: bool) -> Got {
     match make_kept(view, key) {
         Ok((kept, mip_stamp)) => {
             if let Some((start, end)) = kept.range {
-                let mut ranged = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner());
+                let mut ranged = RANGED_PLACED.write().unwrap_or_else(|e| e.into_inner());
                 // A change told while it was made (after the stamp) that
                 // meets it: this bind uses it, no other finds it, and it
                 // ends now, counted as moved ([`MOVED`]: the list that takes
@@ -3282,7 +3291,7 @@ pub(crate) fn sweep() {
             gone = take_idle(shared, now, |view| view.used.load(Relaxed));
             if !gone.is_empty() {
                 if gone.iter().any(|view| view.range.is_some())
-                    && let Some(ranged) = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
+                    && let Some(ranged) = RANGED_PLACED.write().unwrap_or_else(|e| e.into_inner()).as_mut()
                 {
                     unindexed.extend(gone.iter().filter(|view| view.range.is_some()).filter_map(|view| ranged.remove(view.key)));
                 }
@@ -3566,7 +3575,7 @@ pub(crate) fn line(frames: f64) {
     for page in PLACED_TABLE.pages.iter().filter_map(OnceLock::get) {
         kept_named += page.entries.iter().filter(|e| e.key.load(Relaxed) != 0).count();
     }
-    let named = NAMED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |n| n.by_record.len());
+    let named = NAMED.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |n| n.by_record.len());
     tracing::debug!(
         "  entries of views of placed memory whose end is told (placed textures, mip handles, pieces of streamed \
          buffers) per frame: {:.1} given at a view's write and {:.1} writes of a record that had one ({:.1} of both \
@@ -3614,7 +3623,7 @@ pub(crate) fn line(frames: f64) {
         );
     }
     let ranged = RANGED.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
-    let ranged_placed = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
+    let ranged_placed = RANGED_PLACED.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
     let placed: usize =
         SHARED.iter().map(|m| m.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, HashMap::len)).sum();
     let (taken, back, slots) = heap().map_or((0, 0, 0), |h| {
@@ -3668,7 +3677,7 @@ pub(crate) fn line(frames: f64) {
     let [alive, _, given_back, given] = SETS.each_ref().map(|n| n.load(Relaxed));
     let held: usize = {
         let open: Vec<Arc<FrameSet>> =
-            OPEN_SETS.lock().unwrap_or_else(|e| e.into_inner()).iter().filter_map(Weak::upgrade).collect();
+            OPEN_SETS.read().unwrap_or_else(|e| e.into_inner()).iter().filter_map(Weak::upgrade).collect();
         open.iter().map(|set| set.len()).sum()
     };
     tracing::debug!(
@@ -3864,7 +3873,7 @@ pub(super) mod tests {
         assert!(met_since(stamp, (addr, addr + 1)));
         assert!(!met_since(stamp, (addr + 1, addr + 64)));
         assert_ne!(entry.generation.load(Acquire), generation);
-        assert!(!NAMED.lock().unwrap().as_ref().unwrap().by_record.contains_key(&key));
+        assert!(!NAMED.read().unwrap().as_ref().unwrap().by_record.contains_key(&key));
     }
 
     #[test]
@@ -3884,7 +3893,7 @@ pub(super) mod tests {
         left_handles(&[]);
         left_handles(&[first, handle(7, 4), second]);
         let stands = |(record, index, generation): (u64, u32, u32)| {
-            let known = NAMED.lock().unwrap().as_ref().unwrap().by_record.get(&record) == Some(&(index, generation));
+            let known = NAMED.read().unwrap().as_ref().unwrap().by_record.get(&record) == Some(&(index, generation));
             assert_eq!(PLACED_TABLE.made(index).unwrap().generation.load(Acquire) == generation, known);
             known
         };
