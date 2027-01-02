@@ -550,12 +550,12 @@ const PROFILES: &[(u64, OptProfile)] = include!("by_hash/profiles.rs");
 
 struct EnvProfiles {
     file_digest: Option<[u8; 32]>,
-    map: std::collections::HashMap<u64, OptProfile>,
+    map: super::bitcode::FxHashMap<u64, OptProfile>,
     wildcard: Option<OptProfile>,
 }
 
 fn parse_profile_spec(spec: &str) -> EnvProfiles {
-    let mut map = std::collections::HashMap::new();
+    let mut map = super::bitcode::FxHashMap::default();
     let mut wildcard = None;
     for raw_line in spec.lines() {
         let line = raw_line.split('#').next().unwrap_or("").trim();
@@ -596,7 +596,7 @@ fn env_profiles() -> &'static EnvProfiles {
         let Some(val) = std::env::var("LARP_SHADER_PROFILES").ok() else {
             return EnvProfiles {
                 file_digest: None,
-                map: std::collections::HashMap::new(),
+                map: super::bitcode::FxHashMap::default(),
                 wildcard: None,
             };
         };
