@@ -10,7 +10,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 
 **Changed**
 
-- Shader structuring, wave-uniformity analysis, spill rewrite, bitcode optimization, lane pairing, lowering hot maps/sets value-use instruction indexes loop-latch planning, IR cycle-search state sets, Lower's core value/handle maps and per-shader analysis maps use the fixed-seed FxHash collections (#177-#183, #186, #187, #190, #192, #196, #198). Unit-tested (`larp-shader` 359 passed); no in-game speedup claim yet.
+- Shader translation uses FxHash collections in structuring, wave-uniformity analysis, spill rewriting, bitcode optimization, lane pairing, and lowering (#177-#183, #186, #187, #190, #192, #196, #198). PR #200 extends this to descriptor-uniformity memoization and mesh-barrier and LDS-read tracking. Unit-tested (`larp-shader`: 359 passed, 8 ignored); no in-game speedup measured.
 
 **Pending drafts - not merged, not in a release**
 
