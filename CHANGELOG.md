@@ -4,25 +4,9 @@ PascalVice continues PascalVODKA. For current downloads use [PascalVice Releases
 
 In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21 became 0.9.19. Earlier performance figures describe the builds and hardware named in their own entries, not the latest PascalVice release.
 
-## Unreleased (after 0.9.26)
+## Unreleased (after 0.9.27)
 
-Merged into `main` since 0.9.26; no release has been built from these yet.
-
-**Changed**
-
-- CPU-side hot-path lock fast paths and worker scaling: on 16+ logical CPUs with at least 32 GiB RAM the launcher now leaves startup/preload/in-world worker counts to the engine instead of pinning 4/4/2, while explicit `vice.ini` switches still override (#50); lock-free empty fast paths for descriptor `WAITING`/`MADE_LATE`/`STATED_LATE` (#113), texevents `OBJECT_UPLOADS` (#114), shadow `SNAPS` (#115) and host `RETIRED` bury (#116); xasync `CALLS` is an `RwLock` with an atomic empty fast path (#117); audio coprocessor `SEEN` is an `AtomicU64` (#118); the list `SPARE_STATES` mutex has an `AtomicUsize` empty/full hint (#121); the draw command-signature cache `MADE` is an `RwLock` with a read fast path (#124); and host `Batch::flush` reuses its ahead-ranges scratch buffer instead of allocating per flush (#125); thin `Front::put_with` reserves all command words upfront and skips redundant blob zeroing (#126); host `Batch::flush` moves gathered elements to `wide_for_each` without copying (#130); and `watch::ask_ahead` reuses thread-local page-interval scratch (#129); and draw `HEAP_PICKS` is an `RwLock<FastMap>` with per-heap mutexes (#131); descriptor `VIEWS` is an `RwLock` with read-side lookups (#134); and overlay barrier loops append directly via `append_bracket` without per-plane temporary vectors (#135); and resource `TARGETS_AT` is an `RwLock` with read-side lookup paths (#137). mips `PENDING_LOADED` is an `RwLock` with an `AtomicUsize` empty fast path (#141). Unit-tested; no in-game speedup claim yet.
-- Pipeline name index `PIPELINE_NAMES` is an `RwLock<FastMap>` with a non-blocking `try_read` diagnostic lookup (#148).
-- Pipeline blob `QUEUED` is an `RwLock<FastMap>` with an `AtomicUsize` empty fast path (#146).
-- Pipeline `SHARED` is now an `RwLock<FastMap>` with a zero-clone read fast path and non-blocking diagnostic readers (#144).
-- Descriptor staging `CHANGES` and descriptor `ENDED` release logs are now `RwLock`s, so reader paths share the lock while appends still take the write lock (#150, #151).
-- Descriptor staging `NAMED` is now an `RwLock` with a shared read fast path for repeat view lookups, while inserts and invalidation keep the write lock (#153).
-- Descriptor staging range indexes `RANGED`, `RANGED_ENTRIES` and `RANGED_PLACED`, the `OPEN_SETS` registry and descriptor `VIEW_HEAPS` are now `RwLock`s so change lookups and registry reads share the lock while inserts and removals keep the write lock (#154, #156, #157, #158).
-- Frame-rate target clamps a requested frame-generation multiplier to what the generator can actually show (for example 3x/4x asked on 2x-capped MVFG/FSR), so a 60 shown target aims at 33.3 ms rendered rather than 50 ms (#161).
-- Frame-rate target remembers its settled rungs in `data\target-state.txt` for the next start with the same target configuration, output resolution and generator cap, restoring them before world frames so repeated launches skip startup render-scale steps; the first run with a new configuration still steps (#164, #171).
-- Host upload/copyback deduplication sets and copyback ticket maps use the existing FxHash `FastSet`/`FastMap` (#163), and the HLE xmem allocation registry uses a pointer-keyed hasher (#166). Mips maintenance compaction maps/sets, pipeline blob on-disk index shards and the pipeline root-signature cache use the same FxHash collections (#168, #170, #173).
-- DirectStorage `LARP_DSTORAGE_ZLIB_RECLAIM` is now on by default on systems with at most 20 GiB RAM, keeping compressed data reclaimable under memory pressure; explicit `0`/`off`/`false`/`no` or on values still override. Live 16 GiB RAM / GTX 1060 6 GB run: working set 7.71-8.72 GiB, 0 hitches over 550+ frames, stable frame times (#82).
-
-- Diagnostic: `LARP_LOG_INDIRECT_BARRIERS = 1` (off by default) logs `ExecuteIndirect` sites that follow a compute dispatch with no intervening barrier ordering indirect arguments. Reports the kind, stride, max count, argument address/length, the last writer and last barrier sync/access pair (up to 32 distinct sites per list). Conservative list-level audit for the GTX 10 `0x887A0006` indirect/BatchCull reports (#138).
+Merged into `main` since 0.9.27; no release has been built from these yet.
 
 **Pending drafts - not merged, not in a release**
 
@@ -51,6 +35,24 @@ Merged into `main` since 0.9.26; no release has been built from these yet.
   pending. Not merged.
 - Repository moderation guard for malware lures and prompt injection (draft PR #54): deterministic scanner with unit
   tests; not enabled and not merged.
+
+## 0.9.27 (2 January 2027)
+
+**Changed**
+
+- CPU-side hot-path lock fast paths and worker scaling: on 16+ logical CPUs with at least 32 GiB RAM the launcher now leaves startup/preload/in-world worker counts to the engine instead of pinning 4/4/2, while explicit `vice.ini` switches still override (#50); lock-free empty fast paths for descriptor `WAITING`/`MADE_LATE`/`STATED_LATE` (#113), texevents `OBJECT_UPLOADS` (#114), shadow `SNAPS` (#115) and host `RETIRED` bury (#116); xasync `CALLS` is an `RwLock` with an atomic empty fast path (#117); audio coprocessor `SEEN` is an `AtomicU64` (#118); the list `SPARE_STATES` mutex has an `AtomicUsize` empty/full hint (#121); the draw command-signature cache `MADE` is an `RwLock` with a read fast path (#124); and host `Batch::flush` reuses its ahead-ranges scratch buffer instead of allocating per flush (#125); thin `Front::put_with` reserves all command words upfront and skips redundant blob zeroing (#126); host `Batch::flush` moves gathered elements to `wide_for_each` without copying (#130); and `watch::ask_ahead` reuses thread-local page-interval scratch (#129); and draw `HEAP_PICKS` is an `RwLock<FastMap>` with per-heap mutexes (#131); descriptor `VIEWS` is an `RwLock` with read-side lookups (#134); and overlay barrier loops append directly via `append_bracket` without per-plane temporary vectors (#135); and resource `TARGETS_AT` is an `RwLock` with read-side lookup paths (#137). mips `PENDING_LOADED` is an `RwLock` with an `AtomicUsize` empty fast path (#141). Unit-tested; no in-game speedup claim yet.
+- Pipeline name index `PIPELINE_NAMES` is an `RwLock<FastMap>` with a non-blocking `try_read` diagnostic lookup (#148).
+- Pipeline blob `QUEUED` is an `RwLock<FastMap>` with an `AtomicUsize` empty fast path (#146).
+- Pipeline `SHARED` is now an `RwLock<FastMap>` with a zero-clone read fast path and non-blocking diagnostic readers (#144).
+- Descriptor staging `CHANGES` and descriptor `ENDED` release logs are now `RwLock`s, so reader paths share the lock while appends still take the write lock (#150, #151).
+- Descriptor staging `NAMED` is now an `RwLock` with a shared read fast path for repeat view lookups, while inserts and invalidation keep the write lock (#153).
+- Descriptor staging range indexes `RANGED`, `RANGED_ENTRIES` and `RANGED_PLACED`, the `OPEN_SETS` registry and descriptor `VIEW_HEAPS` are now `RwLock`s so change lookups and registry reads share the lock while inserts and removals keep the write lock (#154, #156, #157, #158).
+- Frame-rate target clamps a requested frame-generation multiplier to what the generator can actually show (for example 3x/4x asked on 2x-capped MVFG/FSR), so a 60 shown target aims at 33.3 ms rendered rather than 50 ms (#161).
+- Frame-rate target remembers its settled rungs in `data\target-state.txt` for the next start with the same target configuration, output resolution and generator cap, restoring them before world frames so repeated launches skip startup render-scale steps; the first run with a new configuration still steps (#164, #171).
+- Host upload/copyback deduplication sets and copyback ticket maps use the existing FxHash `FastSet`/`FastMap` (#163), and the HLE xmem allocation registry uses a pointer-keyed hasher (#166). Mips maintenance compaction maps/sets, pipeline blob on-disk index shards and the pipeline root-signature cache use the same FxHash collections (#168, #170, #173).
+- DirectStorage `LARP_DSTORAGE_ZLIB_RECLAIM` is now on by default on systems with at most 20 GiB RAM, keeping compressed data reclaimable under memory pressure; explicit `0`/`off`/`false`/`no` or on values still override. Live 16 GiB RAM / GTX 1060 6 GB run: working set 7.71-8.72 GiB, 0 hitches over 550+ frames, stable frame times (#82).
+
+- Diagnostic: `LARP_LOG_INDIRECT_BARRIERS = 1` (off by default) logs `ExecuteIndirect` sites that follow a compute dispatch with no intervening barrier ordering indirect arguments. Reports the kind, stride, max count, argument address/length, the last writer and last barrier sync/access pair (up to 32 distinct sites per list). Conservative list-level audit for the GTX 10 `0x887A0006` indirect/BatchCull reports (#138).
 
 ## 0.9.26 (2 January 2027)
 
