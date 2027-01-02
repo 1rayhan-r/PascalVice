@@ -65,13 +65,13 @@
 //! code, and a reader of a released texture's address faults where it
 //! reads, which names it.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 use windows::Win32::Graphics::Direct3D12::*;
 
-use crate::host::HostList;
+use crate::host::{FastMap, HostList};
 use crate::resource::HostTexture;
 
 macro_rules! once {
@@ -220,17 +220,17 @@ struct ItemBlock {
 
 #[derive(Default)]
 struct Kepts {
-    by_resource: HashMap<usize, Arc<Kept>>,
+    by_resource: FastMap<usize, Arc<Kept>>,
     /// By the buffer's mapped address: what the check finds a reader's
     /// pointer in.
     #[cfg(feature = "diagnostics")]
-    by_data: HashMap<usize, Arc<Kept>>,
+    by_data: FastMap<usize, Arc<Kept>>,
     /// Asked for with a host copy already made (a write sent before the
     /// ask), or owed a copy that no list could take: copied once behind
     /// the next submission.
     first: Vec<(Arc<Kept>, Arc<HostTexture>)>,
     /// The blocks of live items, by address.
-    items: HashMap<usize, ItemBlock>,
+    items: FastMap<usize, ItemBlock>,
 }
 
 static KEPT: LazyLock<RwLock<Kepts>> = LazyLock::new(RwLock::default);
@@ -454,7 +454,7 @@ pub(crate) fn will_copy(writes: &[usize]) -> bool {
     copies_written(writes, &kepts.by_resource, !kepts.first.is_empty())
 }
 
-fn copies_written<T>(writes: &[usize], buffered: &HashMap<usize, T>, owed: bool) -> bool {
+fn copies_written<T>(writes: &[usize], buffered: &FastMap<usize, T>, owed: bool) -> bool {
     owed || (!buffered.is_empty() && writes.iter().any(|resource| buffered.contains_key(resource)))
 }
 
@@ -1073,13 +1073,13 @@ mod tests {
 
     #[test]
     fn readback_includes_owed_copies_and_only_buffered_writes() {
-        let buffered = HashMap::from([(7, ())]);
+        let buffered = FastMap::from_iter([(7, ())]);
         // A first copy or a retry is due even with no writes in this call.
         assert!(copies_written(&[], &buffered, true));
         assert!(copies_written(&[2, 3], &buffered, true));
         assert!(copies_written(&[2, 7], &buffered, false));
         assert!(!copies_written(&[2, 3], &buffered, false));
         assert!(!copies_written(&[], &buffered, false));
-        assert!(!copies_written(&[7], &HashMap::<usize, ()>::new(), false));
+        assert!(!copies_written(&[7], &FastMap::<usize, ()>::default(), false));
     }
 }
