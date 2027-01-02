@@ -83,6 +83,7 @@ Measured on a GTX 1080 Ti unless noted. Other cards can behave differently.
 - It costs frame rate: a frame took 40.8 ms without it and 44.2 ms with it in one spot. An earlier test lost about 16% FPS.
 - `LARP_MESH_DRAIN = all:32` costs almost nothing, but it did not hold: one player's card still stopped twice with it.
 - `LARP_MESH_INDEXED = 0` is not a fix either. One player crashed later with it, but still crashed.
+- One GTX 1080 owner reports no crash with **Frame-rate target** set to 60, which makes the game render smaller, while at Quality+ it closed within minutes ([#285](https://github.com/CheatoOfficial/PascalVice/issues/285)). That is one player's report, not a tested fix.
 
 **Long stops on the first start.** Some of the game's graphics pipelines are built the first time they are drawn, and the game waits for them. This can stop the picture for several seconds in a new install. It is much rarer once an install has drawn a place before.
 
