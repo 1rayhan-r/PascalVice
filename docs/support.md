@@ -79,7 +79,7 @@ Measured on a GTX 1080 Ti unless noted. Other cards can behave differently.
 **The card stops with `0x887A0006`**
 
 - The cause is not known and there is no fix yet. It has been reported on GTX 1070, 1080 and 1080 Ti cards.
-- If it happens to you, set **Hang workaround** to **On** in the launcher. It makes the card wait after every 8 emulated mesh draws (`LARP_MESH_DRAIN = all:8`). Three GTX 1080 Ti owners played longer or got past a crashing scene with it, but it is not proven to prevent the crash.
+- If it happens to you, set **Hang workaround** to **On** in the launcher. It makes the card wait after every 8 emulated mesh draws (`LARP_MESH_DRAIN = all:8`). Three GTX 1080 Ti owners played longer or got past a crashing scene with it, but it is not proven to prevent the crash. The crash has also happened with it on: public logs show that on a GTX 1070, a GTX 1080 and a GTX 1080 Ti.
 - It costs frame rate: a frame took 40.8 ms without it and 44.2 ms with it in one spot. An earlier test lost about 16% FPS.
 - `LARP_MESH_DRAIN = all:32` costs almost nothing, but it did not hold: one player's card still stopped twice with it.
 - `LARP_MESH_INDEXED = 0` is not a fix either. One player crashed later with it, but still crashed.
