@@ -44,16 +44,45 @@ struct Key {
 /// long that the same road driven again is taken for a block asked for again.
 const ASKED: usize = 256;
 
+#[derive(Default)]
+struct FxHasher(u64);
+
+impl std::hash::Hasher for FxHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(i)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
+
 struct Shard {
     used: usize,
     order: VecDeque<Key>,
-    data: HashMap<Key, (Arc<Vec<u8>>, bool)>,
+    data: FastMap<Key, (Arc<Vec<u8>>, bool)>,
     asked: [u64; ASKED],
 }
 
 impl Default for Shard {
     fn default() -> Self {
-        Self { used: 0, order: VecDeque::new(), data: HashMap::new(), asked: [0; ASKED] }
+        Self { used: 0, order: VecDeque::new(), data: FastMap::default(), asked: [0; ASKED] }
     }
 }
 
