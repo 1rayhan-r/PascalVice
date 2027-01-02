@@ -20,12 +20,23 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 - Faster hash collections now cover shader half-view analysis (#220), GPU copyback (#223), and page and heap tracking (#224). Shader and GPU library suites passed. In-game performance is unmeasured.
 - DirectStorage scheduling, streaming diagnostics, and the async call registry use FxHash collections (#226–#228). The HLE library suite passed 845 tests, with 7 ignored.
 - The inline ray-tracing variant cache answers repeated lookups without an exclusive lock and uses FxHash (#233). The GPU library suite passed; no speedup measured.
+- FxHash collections also cover the shader emitter's interpolant map and read set (#237) and mesh export placement (#238). The shader library suite passed 359 tests, with 8 ignored. In-game performance is unmeasured.
+- Spill rewriting's replaced-value map (#239) and the constant-edge scan (#240) use FxHash. The shader library tests passed (359 passed, 8 ignored); no in-game speedup measured.
+- The texture handle registries used while mip levels stream use an FxHash-style hasher (#243). The engine tests passed (381 passed, 2 ignored, with lighting split on, see #245); no in-game speedup measured.
+- The translator's sets of shader hashes and fingerprints use an FxHash-style hasher (#246). The engine tests passed (381 passed, 2 ignored); no speedup measured in the translator.
+- The pipeline manifest and the shader cache clean-up use FxHash collections (#248). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- The kept-texture store, texture maintenance and the host-object counter use FxHash collections (#249, #250). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- The cross-queue fence slot set is read under a shared lock (#255), and object names are no longer decoded when they are neither kept nor traced (#258). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- The null-view counters and the ray tracing prebuild memo use the shared fast hasher (#260, #261). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- The runtime sets of pipeline descriptions already noted use the shared fast hasher (#263). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 
 **Fixed**
 
 - The launcher updater now preserves an existing destination folder if it appears while a release is being staged.
 - The launcher updater checks the free space on its drive before downloading and says how much an update needs, instead of stopping partway on a full drive (#120).
 - The launcher updater removes the temporary folder of an earlier update that was cut off, for example by a power cut, once it is a day old (#120).
+- Split texture barriers keep their `SPLIT` half alone when the engine widens them for copies; it used to add a copy stage, which D3D12 does not allow. Ported from Tequila (BUZZARDGTA, recompdev#620). Not linked to a particular report.
+- A thread that waits for a fence without an event no longer misses its signal when the same batch also sets the fence back. Ported from Tequila (BUZZARDGTA, recompdev#624). Not linked to a particular report.
 
 **Pending drafts - not merged, not in a release**
 
