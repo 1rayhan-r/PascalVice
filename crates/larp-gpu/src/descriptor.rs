@@ -10,7 +10,7 @@
 use std::mem::MaybeUninit;
 use std::time::{Duration, Instant};
 use std::sync::atomic::AtomicU32;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 
 use crate::object::{self, DESCRIPTOR_HEAP, E_INVALIDARG, HRESULT, Iid, Object, Table, This, guid};
 use crate::resource::{Memory, PAGEABLE_IIDS};
@@ -174,7 +174,7 @@ impl Heap {
         }
         let h = Arc::new(h);
         if !self.samplers() {
-            let mut heaps = VIEW_HEAPS.lock().unwrap_or_else(|e| e.into_inner());
+            let mut heaps = VIEW_HEAPS.write().unwrap_or_else(|e| e.into_inner());
             heaps.retain(|(_, heap)| heap.strong_count() != 0);
             heaps.push((self.start, Arc::downgrade(&h)));
         }
@@ -264,7 +264,7 @@ struct HeapSnapshot {
 /// A reset can run while the title destroys a descriptor heap. Pin just
 /// the host heap for the scan, without reading through a title pointer or
 /// holding a registry lock while waiting for individual slots.
-static VIEW_HEAPS: Mutex<Vec<(u64, Weak<host::HostHeap>)>> = Mutex::new(Vec::new());
+static VIEW_HEAPS: RwLock<Vec<(u64, Weak<host::HostHeap>)>> = RwLock::new(Vec::new());
 
 #[derive(Default)]
 pub(crate) struct AliasHolders {
@@ -300,7 +300,7 @@ impl AliasHolders {
 
 pub(crate) fn alias_holders(heap: usize, candidates: &std::collections::HashSet<usize>) -> AliasHolders {
     let views: Vec<_> = VIEW_HEAPS
-        .lock()
+        .read()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
         .filter_map(|(_, h)| h.upgrade())
@@ -329,7 +329,7 @@ fn alias_report_rechecks_only_published_object_generations() {
 pub(crate) fn unmake_reset_views(keys: &std::collections::HashSet<u64>) -> u32 {
     let start_walk = std::time::Instant::now();
     let heaps: Vec<_> = VIEW_HEAPS
-        .lock()
+        .read()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
         .filter_map(|(start, heap)| Some((*start, heap.upgrade()?)))
