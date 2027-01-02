@@ -537,6 +537,30 @@ struct CreatedMap {
 /// Mutable state owned exclusively by the `input_update` thread (guarded by `Mutex`
 /// for Rust soundness, never contended in practice).
 #[derive(Default)]
+struct U64Hasher(u64);
+
+impl std::hash::Hasher for U64Hasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastU64Map<V> = HashMap<u64, V, std::hash::BuildHasherDefault<U64Hasher>>;
+
+#[derive(Default)]
 struct EngineState {
     /// Cached control indices populated once controls exist.
     controls_ptr: u64,
@@ -552,7 +576,7 @@ struct EngineState {
     target_indices: Vec<usize>,
     /// Mapping address -> our patched `new_set` pointer, so each mapping is patched once
     /// and a recycled heap address with a fresh game set is safely detected and re-patched.
-    patched: HashMap<u64, u64>,
+    patched: FastU64Map<u64>,
     /// Actions we've already logged once on first patch.
     logged_hashes: Vec<u32>,
     /// Active `RIGHT_X`/`RIGHT_Y` control hashes already logged once this run (diagnostic).
