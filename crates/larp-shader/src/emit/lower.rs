@@ -1205,19 +1205,19 @@ fn half_shift(width: u32) -> u32 {
 /// all translation time.
 pub(super) struct Readers {
     /// The phis a value is an argument of.
-    pub(super) phis: HashMap<Value, Vec<Value>>,
+    pub(super) phis: FxHashMap<Value, Vec<Value>>,
     /// The instructions that read a value.
-    pub(super) insts: HashMap<Value, Vec<Site>>,
+    pub(super) insts: FxHashMap<Value, Vec<Site>>,
     /// The descriptors built from what a load loads.
-    taken: HashMap<Site, HashSet<Site>>,
+    taken: FxHashMap<Site, FxHashSet<Site>>,
 }
 
 impl Readers {
     fn of(p: &Program, res: &Resources) -> Self {
         let mut r = Readers {
-            phis: HashMap::new(),
-            insts: HashMap::new(),
-            taken: HashMap::new(),
+            phis: FxHashMap::default(),
+            insts: FxHashMap::default(),
+            taken: FxHashMap::default(),
         };
         for (b, block) in p.blocks.iter().enumerate() {
             for phi in &block.phis {
@@ -1244,9 +1244,9 @@ impl Readers {
     #[cfg(test)]
     pub(super) fn from_program(p: &Program) -> Self {
         let mut r = Readers {
-            phis: HashMap::new(),
-            insts: HashMap::new(),
-            taken: HashMap::new(),
+            phis: FxHashMap::default(),
+            insts: FxHashMap::default(),
+            taken: FxHashMap::default(),
         };
         for (b, block) in p.blocks.iter().enumerate() {
             for phi in &block.phis {
@@ -11617,7 +11617,7 @@ impl<'a> Lower<'a> {
                 }
             }
         }
-        let none = HashSet::new();
+        let none = FxHashSet::default();
         let takes = r.taken.get(&site).unwrap_or(&none);
         values.iter().flat_map(|v| r.insts.get(v).into_iter().flatten()).any(|&(b, i)| {
             let at = &p.blocks[b].insts[i];
