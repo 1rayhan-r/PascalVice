@@ -30,7 +30,7 @@
 //! passes and frames read ([`Pending::lasting`]).
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -1093,7 +1093,7 @@ fn first_ready(p: &Arc<Pending>) -> Option<&Option<HostPipeline>> {
     if result.is_none() && crate::capture::folder().is_some() {
         // A queue snapshot cannot distinguish a missing base draw from a
         // quad variant using its base fallback. Bound the visual trace.
-        static MISSES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+        static MISSES: OnceLock<Mutex<crate::host::FastSet<String>>> = OnceLock::new();
         let mut seen = MISSES.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
         if seen.len() < 128 && !seen.contains(p.key()) {
             seen.insert(p.key().to_owned());
@@ -1839,13 +1839,13 @@ pub(super) fn lazy_pipelines() -> bool {
 /// Share one snapshot with the list reader. A title creation can win the
 /// race with listed() and put a pipeline on the workers' queue first.
 /// Mark it *before* either path can warm and discard a previously used PSO.
-fn prior_draws() -> &'static HashSet<String> {
-    static DRAWN: OnceLock<HashSet<String>> = OnceLock::new();
+fn prior_draws() -> &'static crate::host::FastSet<String> {
+    static DRAWN: OnceLock<crate::host::FastSet<String>> = OnceLock::new();
     DRAWN.get_or_init(super::created::drawn_or_starter)
 }
 
-fn prior_quads() -> &'static HashSet<String> {
-    static QUADS: OnceLock<HashSet<String>> = OnceLock::new();
+fn prior_quads() -> &'static crate::host::FastSet<String> {
+    static QUADS: OnceLock<crate::host::FastSet<String>> = OnceLock::new();
     QUADS.get_or_init(super::created::quads)
 }
 
@@ -2021,7 +2021,7 @@ fn listed_quad_key<'a>(recorded: &[(&str, String)], p: &'a Pending) -> Cow<'a, s
 
 /// A quad draw also uses the base pipeline. Older histories may contain
 /// just the base in quad-pipelines.txt or just the variant's drawn key.
-fn drawn_history(key: &str, drawn: &HashSet<String>, quads: &HashSet<String>) -> (bool, bool) {
+fn drawn_history(key: &str, drawn: &crate::host::FastSet<String>, quads: &crate::host::FastSet<String>) -> (bool, bool) {
     let variant = quads.contains(key) || drawn.contains(&quad_key(key));
     (variant || drawn.contains(key), variant)
 }
@@ -2030,8 +2030,8 @@ fn drawn_history(key: &str, drawn: &HashSet<String>, quads: &HashSet<String>) ->
 /// containers. Exact history never consumes the optional prediction budget.
 fn select_lazy(
     list: &mut Vec<super::created::Listed>,
-    history: Option<(&HashSet<String>, &HashSet<String>)>,
-    siblings: &HashSet<String>,
+    history: Option<(&crate::host::FastSet<String>, &crate::host::FastSet<String>)>,
+    siblings: &crate::host::FastSet<String>,
     predict_cuts: bool,
 ) {
     let mut cuts = 0;
@@ -2097,7 +2097,7 @@ fn listed(lazy: bool, replay_drawn: bool, plan: Predictions, baseline: ProgressC
         let siblings = if predict && plan.siblings {
             super::created::sibling_keys(&list, drawn_keys, SIBLING_LIMIT)
         } else {
-            HashSet::new()
+            crate::host::FastSet::default()
         };
         // Some world geometry is created for the first time mid-drive.
         // Lazy creation alone cannot prepare it before the immediate draw.
@@ -2113,7 +2113,7 @@ fn listed(lazy: bool, replay_drawn: bool, plan: Predictions, baseline: ProgressC
         };
         let selected = list.len();
         let stored_shaders = containers.len();
-        let mut target_sets = HashSet::new();
+        let mut target_sets = crate::host::FastSet::default();
         let [mut queued, mut variants, mut without_shader, mut drawn_marked] = [0u64; 4];
         let resolved = list.into_iter().filter_map(|listed| {
             let shaders: Option<Vec<Arc<Shader>>> = listed
@@ -5286,7 +5286,7 @@ mod tests {
         material.shader(&mesh);
         material.shader(&test_shader("pixel", "84115dd138edbac6"));
         let records = || vec![replay_record(&material), replay_record(&base)];
-        let empty = HashSet::new();
+        let empty = crate::host::FastSet::default();
         let mut list = records();
         select_lazy(&mut list, None, &empty, false);
         assert!(list.is_empty());
@@ -5296,7 +5296,7 @@ mod tests {
         let live = Pending::new(vec![mesh.clone()], Some(Arc::new(GraphicsState::default())));
         assert_eq!(list[0].key(), live.key());
         let mut list = records();
-        let drawn = HashSet::from([list[0].key()]);
+        let drawn = crate::host::FastSet::from_iter([list[0].key()]);
         select_lazy(&mut list, Some((&drawn, &empty)), &empty, true);
         assert_eq!(list.len(), 2);
     }
@@ -5474,8 +5474,8 @@ mod tests {
 
     #[test]
     fn selective_history_replays_only_exact_prior_bases_and_masks() {
-        let drawn = HashSet::from(["base".to_owned(), quad_key("masked")]);
-        let quads = HashSet::from(["legacy".to_owned()]);
+        let drawn = crate::host::FastSet::from_iter(["base".to_owned(), quad_key("masked")]);
+        let quads = crate::host::FastSet::from_iter(["legacy".to_owned()]);
         assert_eq!(drawn_history("base", &drawn, &quads), (true, false));
         assert_eq!(drawn_history("masked", &drawn, &quads), (true, true));
         assert_eq!(drawn_history("legacy", &drawn, &quads), (true, true));
