@@ -12,6 +12,10 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 
 - Shader translation uses FxHash collections in structuring, wave-uniformity analysis, spill rewriting, bitcode optimization, lane pairing, and lowering (#177-#183, #186, #187, #190, #192, #196, #198). PR #200 extends this to descriptor-uniformity memoization and mesh-barrier and LDS-read tracking. Unit-tested (`larp-shader`: 359 passed, 8 ignored); no in-game speedup measured.
 
+**Fixed**
+
+- The launcher updater now preserves an existing destination folder if it appears while a release is being staged.
+
 **Pending drafts - not merged, not in a release**
 
 - Legacy resource barriers for devices without enhanced barriers (draft PR #36): RX 580 reached the world with legacy
