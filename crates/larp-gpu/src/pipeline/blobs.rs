@@ -44,7 +44,8 @@
 //!   writer (at most every 20 s, from the sweep), and at the end.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashSet};
+use crate::host::{FastHash, FastSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{
     AtomicU64, AtomicUsize,
@@ -995,7 +996,7 @@ fn run_writer(
 }
 
 static FLUSH: (Mutex<()>, Condvar) = (Mutex::new(()), Condvar::new());
-static CREATED_DIRS: OnceLock<RwLock<HashSet<PathBuf>>> = OnceLock::new();
+static CREATED_DIRS: OnceLock<RwLock<FastSet<PathBuf>>> = OnceLock::new();
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn writer_count(logical: usize) -> usize {
@@ -1003,14 +1004,14 @@ fn writer_count(logical: usize) -> usize {
 }
 
 fn shard(name: &str, count: usize) -> usize {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    let mut hash = DefaultHasher::new();
+    use std::hash::{BuildHasher, Hash, Hasher};
+    let mut hash = FastHash::default().build_hasher();
     name.hash(&mut hash);
     hash.finish() as usize % count
 }
 
-fn created_dirs() -> &'static RwLock<HashSet<PathBuf>> {
-    CREATED_DIRS.get_or_init(|| RwLock::new(HashSet::new()))
+fn created_dirs() -> &'static RwLock<FastSet<PathBuf>> {
+    CREATED_DIRS.get_or_init(|| RwLock::new(FastSet::default()))
 }
 
 fn ensure_parent_dir(parent: &Path) -> std::io::Result<()> {
