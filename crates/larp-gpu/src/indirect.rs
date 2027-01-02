@@ -633,6 +633,10 @@ fn tile_list(hash: &str, threads: Option<[u32; 3]>) -> Option<TileList> {
     })
 }
 
+/// The program that sums the exposure's histogram
+/// (`crate::barriers::before_exposure_sums`).
+pub(crate) const EXPOSURE_SUMS: &str = "214cae4f6e1ef745";
+
 /// Only immutable stage properties belong here. The group-base, dispatch
 /// shape, bound views, water grid and runtime switches still gate each use.
 pub(crate) struct PipelineFlags {
@@ -642,6 +646,7 @@ pub(crate) struct PipelineFlags {
     pub(crate) capped: bool,
     pub(crate) water_resolve: bool,
     pub(crate) hair_resolve: bool,
+    pub(crate) exposure_sums: bool,
     window_mask: bool,
     pub(crate) writes_buffers: bool,
     pub(crate) rr_view: bool,
@@ -665,6 +670,7 @@ impl PipelineFlags {
             capped: hash == CAPPED,
             water_resolve: hash.eq_ignore_ascii_case("9a33a94e28209a2f"),
             hair_resolve: crate::hairtables::resolves(hash),
+            exposure_sums: hash == EXPOSURE_SUMS,
             // PS_DistantWindowEmissivesDeferred reads arguments and instances
             // written by window culling (#3340, #4360 by Buzzard and @Obuk0).
             window_mask: stages.iter().any(|s| s.shader.stage == "pixel" && s.shader.hash == "a09dcf112c9345a7"),
@@ -1472,12 +1478,13 @@ mod tests {
         assert_eq!(empty.bound, None);
         assert!(!empty.water_resolve && !empty.guarded && !empty.capped && !empty.writes_buffers && !empty.window_mask);
         for hash in OVER.iter().copied().chain(BOUNDED.iter().map(|s| s.0)).chain(GUARDED.iter().copied())
-            .chain([CAPPED, "441c0b3940ddfa2d", "9a33a94e28209a2f", "9A33A94E28209A2F", "63381c3250b287fa", "049459e0c78e0d50", "11276d0c8bbe180a", "unknown"])
+            .chain([CAPPED, "441c0b3940ddfa2d", "9a33a94e28209a2f", "9A33A94E28209A2F", "63381c3250b287fa", "049459e0c78e0d50", "11276d0c8bbe180a", EXPOSURE_SUMS, "unknown"])
         {
             let flags = dispatch_flags(hash, None);
             assert_eq!(flags.bound, bounded(hash), "{hash}");
             assert_eq!(flags.guarded, guarded(hash), "{hash}");
             assert_eq!(flags.capped, hash == CAPPED, "{hash}");
+            assert_eq!(flags.exposure_sums, hash == "214cae4f6e1ef745", "{hash}");
             assert_eq!(flags.split_flags, split_flags(hash), "{hash}");
             assert_eq!(flags.water_resolve, hash.eq_ignore_ascii_case("9a33a94e28209a2f"));
             assert_eq!(flags.rr_water_fallback, hash == "441c0b3940ddfa2d");
