@@ -14477,7 +14477,7 @@ impl Host {
                     // Coalesced into the submission's `ExecuteCommandLists` batch:
                     // transition back to `COMMON` explicitly so subsequent lists
                     // in the same batch observe the copied bytes (no submit-end decay).
-                    let mut seen = std::collections::HashSet::with_capacity(owned.len());
+                    let mut seen = FastSet::with_capacity_and_hasher(owned.len(), Default::default());
                     let to_common: Vec<D3D12_RESOURCE_BARRIER> = owned
                         .iter()
                         .filter(|send| seen.insert(send.copy.buffer.as_raw() as usize))
@@ -16565,7 +16565,7 @@ impl Host {
             // plans have run, and their dwords are given to no other plan
             // before these are done with (`card_done`).
             let differs = unsafe { std::slice::from_raw_parts(differs as *const u32, dwords) };
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = FastSet::default();
             for plan in plans {
                 let flags: Vec<(usize, u32, bool)> = plan
                     .ranges
@@ -16784,7 +16784,7 @@ impl Host {
                     return false;
                 }
                 // Pieces (copy, number) the compare flagged, with their ticket.
-                let mut tickets: std::collections::HashMap<(usize, u32), u32> = std::collections::HashMap::new();
+                let mut tickets: FastMap<(usize, u32), u32> = FastMap::default();
                 let mut flags: Vec<(usize, u32, bool)> = Vec::new();
                 for r in &plan.ranges {
                     let copy = Arc::as_ptr(&r.shadow) as usize;
@@ -16807,7 +16807,7 @@ impl Host {
                     }
                 }
                 let fetched = flagged_pieces(&flags);
-                let mut seen = std::collections::HashSet::new();
+                let mut seen = FastSet::default();
                 for r in &plan.ranges {
                     let copy = Arc::as_ptr(&r.shadow) as usize;
                     for p in 0..r.span.pieces {
