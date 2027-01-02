@@ -24262,9 +24262,12 @@ impl Host {
             );
             let mut unread = Vec::new();
             for plane in &over {
-                let (there, from) = crate::barriers::bracket(plane.0, crate::barriers::ACCESS_SHADER_RESOURCE);
-                read.extend(there);
-                unread.extend(from);
+                crate::barriers::append_bracket(
+                    plane.0,
+                    crate::barriers::ACCESS_SHADER_RESOURCE,
+                    &mut read,
+                    &mut unread,
+                );
             }
             crate::barriers::record_textures(list, &read);
             if !scaled {

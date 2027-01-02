@@ -2734,9 +2734,8 @@ pub(crate) fn present(
             let mut drawn = Vec::new();
             for plane in over {
                 let access = if into.is_some() { crate::barriers::ACCESS_SHADER_RESOURCE } else { crate::barriers::ACCESS_COPY_SOURCE };
-                let (there, from) = crate::barriers::bracket(plane.0, access);
-                read.extend(there);
-                if into.is_some() { &mut drawn } else { &mut unread }.extend(from);
+                let dst = if into.is_some() { &mut drawn } else { &mut unread };
+                crate::barriers::append_bracket(plane.0, access, &mut read, dst);
             }
             crate::barriers::record_textures(list, &read);
             list.ResourceBarrier(&[transition(&pictures.kept, PICTURE_REST, D3D12_RESOURCE_STATE_COPY_DEST)]);
