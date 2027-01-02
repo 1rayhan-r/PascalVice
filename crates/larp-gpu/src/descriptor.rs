@@ -873,7 +873,7 @@ const fn ownerless_cap() -> usize {
     1 << 20
 }
 
-static VIEWS: std::sync::Mutex<Views> = std::sync::Mutex::new(Views {
+static VIEWS: std::sync::RwLock<Views> = std::sync::RwLock::new(Views {
     live: Some(&LIVE_VIEWS),
     list: Vec::new(),
     index: std::collections::BTreeMap::new(),
@@ -1072,7 +1072,7 @@ fn shape_lookup(shape: &Shape) -> ShapeFound {
 fn number_new_shape(shape: Shape, h: u64) -> Option<u32> {
     #[cfg(feature = "diagnostics")]
     SHAPES_NUMBERED[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let n = VIEWS.lock().unwrap_or_else(|e| e.into_inner()).shape(shape, h)?;
+    let n = VIEWS.write().unwrap_or_else(|e| e.into_inner()).shape(shape, h)?;
     cache_shape(shape, h, n);
     Some(n)
 }
@@ -1333,7 +1333,7 @@ fn words_for(mut view: View) -> [u32; 2] {
         }
         _ => {}
     }
-    VIEWS.lock().unwrap_or_else(|e| e.into_inner()).entry(view)
+    VIEWS.write().unwrap_or_else(|e| e.into_inner()).entry(view)
 }
 
 /// The view descriptor is already normalized. Only the record uses the
@@ -1369,7 +1369,7 @@ fn words_for_placed_normalized(view: &View) -> [u32; 2] {
             return placed_words(n, address);
         }
     }
-    VIEWS.lock().unwrap_or_else(|e| e.into_inner()).entry(canonical())
+    VIEWS.write().unwrap_or_else(|e| e.into_inner()).entry(canonical())
 }
 
 /// For the memory line: the distinct views kept ([`Views`]), those of them
@@ -1383,7 +1383,7 @@ fn words_for_placed_normalized(view: &View) -> [u32; 2] {
 #[cfg(feature = "diagnostics")]
 pub(crate) fn views_kept() -> [u64; 8] {
     use std::sync::atomic::Ordering::Relaxed;
-    let views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
+    let views = VIEWS.read().unwrap_or_else(|e| e.into_inner());
     let each = size_of::<(View, u32)>() as u64;
     let shape = size_of::<Shape>() as u64;
     let (mut constants, mut placed) = (0, 0);
@@ -1999,7 +1999,7 @@ pub(crate) fn ended_in(after: u64, upto: u64) -> Option<Vec<u32>> {
 /// can outlive its view and already name an unrelated resource. Only the
 /// primary resource owns the copy shown by the descriptor.
 pub(crate) fn pool_view_keys(resource: usize) -> Vec<u64> {
-    VIEWS.lock().unwrap_or_else(|e| e.into_inner()).pool_view_keys(resource)
+    VIEWS.read().unwrap_or_else(|e| e.into_inner()).pool_view_keys(resource)
 }
 
 impl Views {
@@ -2027,7 +2027,7 @@ pub(crate) fn forget(resource: usize) {
             HAS_WAITING.store(false, std::sync::atomic::Ordering::Release);
         }
     }
-    let mut views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut views = VIEWS.write().unwrap_or_else(|e| e.into_inner());
     let Some(entries) = views.by_resource.remove(&resource) else {
         return;
     };
@@ -2071,7 +2071,7 @@ pub(crate) fn forget(resource: usize) {
 fn view_at(i: u32, generation: u32) -> Option<View> {
     match generation >> KIND_SHIFT {
         0 => {
-            let views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
+            let views = VIEWS.read().unwrap_or_else(|e| e.into_inner());
             let (view, current) = views.list.get(i as usize)?;
             (*current == generation).then(|| view.clone())
         }
@@ -3552,7 +3552,7 @@ mod placed_view_tests {
             }
             _ => unreachable!(),
         }
-        VIEWS.lock().unwrap().entry(view)
+        VIEWS.write().unwrap().entry(view)
     }
 
     #[test]
@@ -3632,7 +3632,7 @@ mod placed_view_tests {
                 crate::frame::wait(std::ptr::null(), 0, 0, std::ptr::null(), 2, std::ptr::null_mut());
             }
         }
-        VIEWS.lock().unwrap().shapes = SHAPES;
+        VIEWS.write().unwrap().shapes = SHAPES;
         assert_eq!(compare(placed_sample(false, false, BASE, 20), false), 0);
         assert_eq!(compare(placed_sample(true, true, 0x10000, 21), false), 0);
     }
