@@ -1475,7 +1475,7 @@ struct Lower<'a> {
     /// Mesh: the thread index in the group (made in the entry block).
     flat: Option<V>,
     /// Mesh: IR blocks whose `s_barrier` is left out.
-    no_barrier: HashSet<usize>,
+    no_barrier: FxHashSet<usize>,
     /// A group barrier before every LDS access (a console wave run as two host waves), but where
     /// `lds_left` leaves it out.
     split_lds: bool,
@@ -1505,7 +1505,7 @@ struct Lower<'a> {
     uniform: FxHashSet<Value>,
     /// Memoized [`Self::joined_alike_at`] results by `(Source pointer, use block)` so shared DAG
     /// nodes are O(1).
-    joined_alike_memo: std::cell::RefCell<HashMap<(*const Source, usize), bool>>,
+    joined_alike_memo: std::cell::RefCell<FxHashMap<(*const Source, usize), bool>>,
     /// A widenable descriptor join needed its per-lane branch taken wave-wide
     /// ([`Self::split_join`]); lowering continues across the blocks to gather every such join's
     /// predecessors in one pass before stopping with [`LANE_MASK`].
@@ -3007,7 +3007,7 @@ struct Meetings {
 #[derive(Default)]
 struct LdsLeft {
     /// LDS reads in blocks every lane runs, by (IR block, instruction).
-    reads: HashSet<(usize, usize)>,
+    reads: FxHashSet<(usize, usize)>,
     /// Per IR block: the meetings of [`lds_meetings`] at its start and before its exit.
     start: Vec<bool>,
     exit: Vec<bool>,
@@ -3119,7 +3119,7 @@ fn lds_left_out(p: &Program, st: &Structured, all: &[bool], meet: Option<&[Meeti
             break;
         }
     }
-    let mut left = LdsLeft { reads: HashSet::new(), start: vec![false; n], exit: vec![false; n] };
+    let mut left = LdsLeft { reads: FxHashSet::default(), start: vec![false; n], exit: vec![false; n] };
     for b in 0..n {
         walk(b, dirty_in[b], Some(&mut left));
     }
@@ -4124,7 +4124,7 @@ impl<'a> Lower<'a> {
                 s.wave_size = Some(wave);
             }
         }
-        let mut no_barrier = HashSet::new();
+        let mut no_barrier = FxHashSet::default();
         let (mut mesh_mode, mut mesh_plan, mut mesh_class) = (MeshExact::Off, None, None);
         if let StageIo::Ms(ms) = &x.native.io {
             mesh_mode = super::mesh_exact();
@@ -4307,7 +4307,7 @@ impl<'a> Lower<'a> {
                 Some((_, false, all)) if !LOCAL_WAVES.get() => lane_uniform(p, x.st, all),
                 _ => FxHashSet::default(),
             },
-            joined_alike_memo: std::cell::RefCell::new(HashMap::new()),
+            joined_alike_memo: std::cell::RefCell::new(FxHashMap::default()),
             split_join_needed: false,
             alike: if exchange.as_ref().is_none_or(|e| !e.1) && !LOCAL_WAVES.get() { alike } else { None },
             batch_slots: if LOCAL_WAVES.get() { None } else { batch_slots },
