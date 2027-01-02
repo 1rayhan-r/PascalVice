@@ -1307,7 +1307,7 @@ impl Views {
         self.index.remove(view);
         self.list[i as usize].1 = ((generation + 1) & GENERATIONS).max(1);
         self.free.push(i);
-        let mut ended = ENDED.lock().unwrap_or_else(|e| e.into_inner());
+        let mut ended = ENDED.write().unwrap_or_else(|e| e.into_inner());
         if ended.len() == ENDED_LOG {
             ended.pop_front();
         }
@@ -1942,8 +1942,8 @@ pub(crate) fn records_line(frames: f64) {
 /// slot's view reads without a draw naming the slot (`crate::draw`'s pass
 /// over the buffer views shaders pick by index): it hears of a release
 /// here. A table's entry hears of it at once (`stage::forgot`).
-static ENDED: std::sync::Mutex<std::collections::VecDeque<(u64, u32)>> =
-    std::sync::Mutex::new(std::collections::VecDeque::new());
+static ENDED: std::sync::RwLock<std::collections::VecDeque<(u64, u32)>> =
+    std::sync::RwLock::new(std::collections::VecDeque::new());
 static ENDED_COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Entries [`ENDED`] keeps: after more releases than this between two asks,
 /// the asker is told that it does not have them all.
@@ -1990,7 +1990,7 @@ pub(crate) fn ended_in(after: u64, upto: u64) -> Option<Vec<u32>> {
     if upto <= after {
         return Some(Vec::new());
     }
-    let log = ENDED.lock().unwrap_or_else(|e| e.into_inner());
+    let log = ENDED.read().unwrap_or_else(|e| e.into_inner());
     let range = history_window(log.front()?.0, log.len(), after, upto)?;
     Some(log.range(range).rev().map(|e| e.1).collect())
 }
@@ -2033,7 +2033,7 @@ pub(crate) fn forget(resource: usize) {
     };
     // Under the views' lock, after the generation is changed: a record read
     // after a count names no view this release ended at or before it.
-    let mut ended = ENDED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut ended = ENDED.write().unwrap_or_else(|e| e.into_inner());
     let mut staged = Vec::new();
     for i in entries {
         let (view, generation) = views.list[i as usize].clone();
