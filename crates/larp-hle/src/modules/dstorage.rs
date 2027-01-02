@@ -666,12 +666,36 @@ fn scheduling() -> &'static Scheduling {
     })
 }
 
+#[derive(Default)]
+struct LaneHasher(u64);
+
+impl std::hash::Hasher for LaneHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type LaneMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<LaneHasher>>;
+
 struct Lanes {
     /// Set and consumed under the same lock as the worker sleep predicate.
     reclaim_zlib: bool,
     barrier_prio: bool,
     barrier_overrides: u8,
-    lanes: HashMap<u64, Lane>,
+    lanes: LaneMap<u64, Lane>,
     next_id: u64,
     /// Submission order over all queues.
     next_seq: u64,
@@ -873,7 +897,7 @@ fn scheduler() -> Option<&'static Scheduler> {
                 reclaim_zlib: false,
                 barrier_prio: policy.barrier_prio,
                 barrier_overrides: 0,
-                lanes: HashMap::new(),
+                lanes: LaneMap::default(),
                 next_id: 0,
                 next_seq: 0,
                 staged: 0,
@@ -2886,7 +2910,7 @@ mod queue_tests {
             reclaim_zlib: false,
             barrier_prio: false,
             barrier_overrides: 0,
-            lanes: HashMap::new(),
+            lanes: LaneMap::default(),
             next_id: 0,
             next_seq: 0,
             staged: 0,
