@@ -1768,12 +1768,21 @@ fn quad_key(key: &str) -> String {
 /// Title pipelines by key: the title's creation of one the list named
 /// gets the one queued or made already, and so does a second creation of
 /// the same.
-static SHARED: Mutex<Option<HashMap<String, Arc<Pending>>>> = Mutex::new(None);
+static SHARED: std::sync::RwLock<Option<crate::host::FastMap<String, Arc<Pending>>>> =
+    std::sync::RwLock::new(None);
 
 /// The one pipeline with `p`'s key.
 pub(crate) fn shared(mut p: Pending) -> Arc<Pending> {
-    let mut shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
-    shared.get_or_insert_with(HashMap::new).entry(p.key.clone()).or_insert_with(|| {
+    if let Some(existing) = SHARED
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|map| map.get(&p.key).cloned())
+    {
+        return existing;
+    }
+    let mut shared = SHARED.write().unwrap_or_else(|e| e.into_inner());
+    shared.get_or_insert_with(Default::default).entry(p.key.clone()).or_insert_with(|| {
         p.drawn = super::Published::new(super::hot_flags_cache());
         Arc::new(p)
     }).clone()
@@ -2437,7 +2446,7 @@ pub fn wait_until_all_made() {
 #[cfg(feature = "replay")]
 fn capture_ready_graphics(dir: &std::path::Path) {
     use std::io::Write;
-    let mut keys: Vec<_> = SHARED.lock().unwrap_or_else(|e| e.into_inner())
+    let mut keys: Vec<_> = SHARED.read().unwrap_or_else(|e| e.into_inner())
         .iter().flat_map(|map| map.values())
         .filter(|p| !p.computes() && matches!(p.made.get(), Some(Some(_))))
         .map(|p| p.key().to_owned()).collect();
@@ -2499,8 +2508,8 @@ impl StallWatch {
 
 const STALLED_TAIL: usize = 4;
 
-fn stalled_jobs(
-    map: &HashMap<String, Arc<Pending>>,
+fn stalled_jobs<S: std::hash::BuildHasher>(
+    map: &HashMap<String, Arc<Pending>, S>,
     startup: bool,
 ) -> Option<Vec<(&'static str, Arc<Pending>)>> {
     // A single job can stall a full startup listing (#1142) before it
@@ -2533,7 +2542,7 @@ fn report_stall(waiting: u64, finished: u64) -> bool {
         );
         return true;
     }
-    let Ok(shared) = SHARED.try_lock() else { return false };
+    let Ok(shared) = SHARED.try_read() else { return false };
     let pending = shared.as_ref().and_then(|map| stalled_jobs(map, recovering_preloads()));
     drop(shared);
     tracing::warn!(
