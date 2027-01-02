@@ -644,7 +644,7 @@ fn scan_with_interval(
     mut report: impl FnMut(usize, usize),
 ) -> Result<(usize, Duration)> {
     let mut hashing = Duration::ZERO;
-    let mut seen = HashSet::new();
+    let mut seen = super::FastSet::default();
     let mut last = Instant::now();
     for (i, entry) in super::input_files(paths, cache).enumerate() {
         let files = i + 1;

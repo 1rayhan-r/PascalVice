@@ -19,7 +19,7 @@ static FIXTURE: OnceLock<(String, u32, u32, bool)> = OnceLock::new();
 
 // A program may have multiple forms and retries on different workers.
 pub(super) fn report_placement_skip() {
-    static REPORTED: OnceLock<Mutex<std::collections::HashSet<u64>>> = OnceLock::new();
+    static REPORTED: OnceLock<Mutex<super::FastSet<u64>>> = OnceLock::new();
     if let Some((hash, reason)) = emit::take_placement_skip()
         && lock(REPORTED.get_or_init(Default::default)).insert(hash)
     {
