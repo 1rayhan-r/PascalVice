@@ -18,6 +18,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 **Fixed**
 
 - The launcher updater now preserves an existing destination folder if it appears while a release is being staged.
+- The launcher updater checks the free space on its drive before downloading and says how much an update needs, instead of stopping partway on a full drive (#120).
 
 **Pending drafts - not merged, not in a release**
 
