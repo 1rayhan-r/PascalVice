@@ -19,6 +19,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 - The translator's sets of shader hashes and fingerprints use an FxHash-style hasher (#246). The engine tests passed (381 passed, 2 ignored); no speedup measured in the translator.
 - The pipeline manifest and the shader cache clean-up use FxHash collections (#248). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 - The kept-texture store, texture maintenance and the host-object counter use FxHash collections (#249, #250). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- The cross-queue fence slot set is read under a shared lock (#255), and object names are no longer decoded when they are neither kept nor traced (#258). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 
 **Fixed**
 
