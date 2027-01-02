@@ -777,7 +777,7 @@ pub(crate) fn mips_changed(handles: &[u64]) {
         (&RANGED, &TABLE, N::Looked),
         (&RANGED_ENTRIES, &PLACED_TABLE, N::LookedPlaced),
     ] {
-        if let Some(ranged) = index.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if let Some(ranged) = index.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
             let (looked, searched) = ranged.meeting_mips(handles, |i, &generation| {
                 clear_answer(table.made(i), generation);
             });
@@ -886,7 +886,7 @@ fn invalidate(ranges: impl Iterator<Item = (u64, u64)> + Clone, buffer: bool) {
     // The kept views whose range it meets: their entries answer no more.
     // (After the count: a making that does not find this here sees it in
     // the log, [`take_kept`].)
-    if let Some(ranged) = RANGED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(ranged) = RANGED.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         for (start, end) in ranges.clone() {
             let (looked, searched) = ranged.meeting(start, end, |i, &generation| {
                 clear_answer(entry_made(i), generation);
@@ -896,7 +896,7 @@ fn invalidate(ranges: impl Iterator<Item = (u64, u64)> + Clone, buffer: bool) {
         }
     }
     // The same for the entries of placed textures and mip handles.
-    if let Some(ranged) = RANGED_ENTRIES.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(ranged) = RANGED_ENTRIES.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         for (start, end) in ranges.clone() {
             let (looked, searched) = ranged.meeting(start, end, |i, &generation| {
                 clear_answer(PLACED_TABLE.made(i), generation);
@@ -1569,9 +1569,9 @@ impl<K: Copy + Ord + std::hash::Hash + Default, T> Ranged<K, T> {
 }
 /// The table's kept views with a range: by entry index, with the generation
 /// the view answers.
-static RANGED: Mutex<Option<Ranged<u32, u32>>> = Mutex::new(None);
+static RANGED: RwLock<Option<Ranged<u32, u32>>> = RwLock::new(None);
 /// The same of [`PLACED_TABLE`]'s.
-static RANGED_ENTRIES: Mutex<Option<Ranged<u32, u32>>> = Mutex::new(None);
+static RANGED_ENTRIES: RwLock<Option<Ranged<u32, u32>>> = RwLock::new(None);
 
 /// Which records name which entries of [`PLACED_TABLE`].
 #[derive(Default)]
@@ -2454,7 +2454,7 @@ fn take_kept(i: u32, generation: u32) -> Got {
     }
     let new = u64::from(generation | flags) << 32 | u64::from(kept.staged.index);
     let old = {
-        let mut ranged = RANGED.lock().unwrap_or_else(|e| e.into_inner());
+        let mut ranged = RANGED.write().unwrap_or_else(|e| e.into_inner());
         let ranged = ranged.get_or_insert_with(Ranged::default);
         // A change told while it was made (after the stamp) that meets it:
         // this bind uses it, no other finds it, and it ends now, counted as
@@ -2542,7 +2542,7 @@ fn take_entry_with(r: &Record, entry: Option<(u32, u32)>, make: bool) -> Got {
     }
     let new = u64::from(generation | flags) << 32 | u64::from(kept.staged.index);
     let old = {
-        let mut ranged = RANGED_ENTRIES.lock().unwrap_or_else(|e| e.into_inner());
+        let mut ranged = RANGED_ENTRIES.write().unwrap_or_else(|e| e.into_inner());
         let ranged = ranged.get_or_insert_with(Ranged::default);
         // A change told while it was made (after the stamp) that meets it:
         // this bind uses it, no other finds it, and it ends now, counted as
@@ -3081,7 +3081,7 @@ pub(crate) fn forgot(i: u32, generation: u32) -> bool {
 /// and updates the page's live count.
 fn forgot_in(
     table: &Table,
-    ranged: &Mutex<Option<Ranged<u32, u32>>>,
+    ranged: &RwLock<Option<Ranged<u32, u32>>>,
     i: u32,
     generation: u32,
 ) -> Option<Ended> {
@@ -3097,7 +3097,7 @@ fn forgot_in(
     let kept = held.take()?;
     page.note_held(e, false);
     if kept.range.is_some()
-        && let Some(ranged) = ranged.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
+        && let Some(ranged) = ranged.write().unwrap_or_else(|e| e.into_inner()).as_mut()
     {
         ranged.remove(i);
     }
@@ -3262,7 +3262,7 @@ pub(crate) fn sweep() {
                 // Under the entry's lock: a making of it inserts its range so.
                 // Entries whose kept view had no range are not in `ranged`.
                 if had_range
-                    && let Some(ranged) = ranged.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
+                    && let Some(ranged) = ranged.write().unwrap_or_else(|e| e.into_inner()).as_mut()
                 {
                     ranged.remove((p * PAGE + n) as u32);
                 }
@@ -3613,7 +3613,7 @@ pub(crate) fn line(frames: f64) {
             views.len()
         );
     }
-    let ranged = RANGED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
+    let ranged = RANGED.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
     let ranged_placed = RANGED_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, Ranged::len);
     let placed: usize =
         SHARED.iter().map(|m| m.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, HashMap::len)).sum();
@@ -3839,7 +3839,7 @@ pub(super) mod tests {
             let _held = ranged.kept.lock().unwrap();
             let slot = u64::from(record.generation | TEXTURE) << 32 | 42;
             ranged.publish(std::ptr::null_mut(), 5 << 32 | 11, 0, slot);
-            RANGED.lock().unwrap().get_or_insert_with(Ranged::default)
+            RANGED.write().unwrap().get_or_insert_with(Ranged::default)
                 .insert(record.i, record.generation, addr, addr + 64);
         }
         assert!(quick(&record).unwrap().texture);
@@ -4334,7 +4334,7 @@ pub(super) mod tests {
         if run_isolated("descriptor::stage::tests::a_page_names_the_entries_that_hold_a_view") {
             return;
         }
-        let (table, ranged) = (Table::new(), Mutex::new(None));
+        let (table, ranged) = (Table::new(), RwLock::new(None));
         let key = 3u64 << 32;
         // The ends of the words of bits, the page's last entry, another page.
         for i in [0, 63, 64, 100, 4095, 4096 + 5] {
@@ -4389,7 +4389,7 @@ pub(super) mod tests {
                 assert_eq!((e.key.load(Acquire), e.used.load(Relaxed)), (0, 0));
                 assert_eq!(page.live.load(Acquire), u32::from(i < 4096));
             }
-            assert_eq!(ranged.lock().unwrap().as_ref().unwrap().by_id.keys().collect::<Vec<_>>(), [&2]);
+            assert_eq!(ranged.read().unwrap().as_ref().unwrap().by_id.keys().collect::<Vec<_>>(), [&2]);
         }
         // A maker at its entry: left alone, and let go the next time.
         let (_, e) = TABLE.made_with_page(2).unwrap();
@@ -4815,7 +4815,7 @@ pub(super) mod tests {
 
     fn put_entry(
         table: &Table,
-        ranged: &Mutex<Option<Ranged<u32, u32>>>,
+        ranged: &RwLock<Option<Ranged<u32, u32>>>,
         idx: u32,
         used: u64,
         key_val: u64,
@@ -4825,7 +4825,7 @@ pub(super) mod tests {
         e.used.store(used, Relaxed);
         if let Some((a, b)) = range {
             ranged
-                .lock()
+                .write()
                 .unwrap()
                 .get_or_insert_with(Ranged::default)
                 .insert(idx, (key_val >> 32) as u32, a, b);
@@ -5044,7 +5044,7 @@ pub(super) mod tests {
         assert!(e.view.load(Acquire).is_null(), "released view pointer must be cleared");
         assert!(e.kept.lock().unwrap().is_none(), "released kept view must retire immediately, not wait for sweep");
         assert_eq!(page.live.load(Acquire), 0, "page live count must return to zero on retirement");
-        assert!(!RANGED.lock().unwrap().as_ref().is_some_and(|r| r.by_id.contains_key(&idx)));
+        assert!(!RANGED.read().unwrap().as_ref().is_some_and(|r| r.by_id.contains_key(&idx)));
         assert!(held.upgrade().is_some(), "kept view must remain alive while a list is live");
         live.end();
         assert!(held.upgrade().is_none(), "kept view must drop once the last live list ends");
@@ -5053,7 +5053,7 @@ pub(super) mod tests {
     #[test]
     fn forgot_retires_the_kept_view_at_once_instead_of_waiting_for_sweep() {
         let table = Table::new();
-        let ranged = Mutex::new(None);
+        let ranged = RwLock::new(None);
         let idx = 7u32;
         let generation = 3u32;
         let key_val = u64::from(generation) << 32;
@@ -5069,7 +5069,7 @@ pub(super) mod tests {
         assert_eq!(page.live.load(Acquire), 1);
         assert!(!e.view.load(Acquire).is_null());
         assert!(e.kept.lock().unwrap().is_some());
-        assert_eq!(ranged.lock().unwrap().as_ref().map_or(0, |r| r.by_id.len()), 1);
+        assert_eq!(ranged.read().unwrap().as_ref().map_or(0, |r| r.by_id.len()), 1);
 
         // Matching release retires the kept view immediately instead of waiting for sweep.
         let ended = forgot_in(&table, &ranged, idx, generation)
@@ -5080,7 +5080,7 @@ pub(super) mod tests {
         assert_eq!(page.live.load(Acquire), 0);
         assert!(e.view.load(Acquire).is_null());
         assert!(e.kept.lock().unwrap().is_none());
-        assert_eq!(ranged.lock().unwrap().as_ref().map_or(0, |r| r.by_id.len()), 0);
+        assert_eq!(ranged.read().unwrap().as_ref().map_or(0, |r| r.by_id.len()), 0);
 
         // Idempotent once already retired.
         assert!(forgot_in(&table, &ranged, idx, generation).is_none());
@@ -5099,13 +5099,13 @@ pub(super) mod tests {
         assert_eq!(page2.live.load(Acquire), 0);
         assert!(e2.view.load(Acquire).is_null());
         assert!(e2.kept.lock().unwrap().is_none());
-        assert_eq!(ranged.lock().unwrap().as_ref().map_or(0, |r| r.by_id.len()), 0);
+        assert_eq!(ranged.read().unwrap().as_ref().map_or(0, |r| r.by_id.len()), 0);
     }
 
     #[test]
     fn forgot_preserves_reused_entry_of_newer_generation() {
         let table = Table::new();
-        let ranged = Mutex::new(None);
+        let ranged = RwLock::new(None);
         let idx = 9u32;
         let old_gen = 3u32;
         let new_gen = 4u32;
@@ -5125,7 +5125,7 @@ pub(super) mod tests {
             "newer generation kept view must remain installed"
         );
         assert!(
-            ranged.lock().unwrap().as_ref().is_some_and(|r| r.by_id.contains_key(&idx)),
+            ranged.read().unwrap().as_ref().is_some_and(|r| r.by_id.contains_key(&idx)),
             "newer generation range entry must stay indexed"
         );
 
@@ -5138,7 +5138,7 @@ pub(super) mod tests {
         assert_eq!(page.live.load(Acquire), 0);
         assert!(e.view.load(Acquire).is_null());
         assert!(e.kept.lock().unwrap().is_none());
-        assert!(!ranged.lock().unwrap().as_ref().is_some_and(|r| r.by_id.contains_key(&idx)));
+        assert!(!ranged.read().unwrap().as_ref().is_some_and(|r| r.by_id.contains_key(&idx)));
     }
 
     #[test]
