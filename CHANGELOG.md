@@ -22,6 +22,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 - The cross-queue fence slot set is read under a shared lock (#255), and object names are no longer decoded when they are neither kept nor traced (#258). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 - The null-view counters and the ray tracing prebuild memo use the shared fast hasher (#260, #261). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
 - The runtime sets of pipeline descriptions already noted use the shared fast hasher (#263). The GPU library tests passed (3088 passed, 107 ignored); no speedup measured.
+- Background cache file writing (#266), copyback buffer maps (#267), shader environment profiles (#268), translation tallies (#269) and lane tracking in shader structuring (#270) use faster hash collections. The GPU library tests (3088 passed, 107 ignored) and shader library tests (359 passed, 8 ignored) passed; no speedup measured.
 
 **Fixed**
 
