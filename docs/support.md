@@ -88,15 +88,21 @@ Measured on a GTX 1080 Ti unless noted. Other cards can behave differently.
 
 **Freezes with a frame-rate target.** Each time the target lowers the render scale, the picture can stand still for 1.1 to 1.4 seconds. Turn **Frame-rate target** off if this bothers you. With the same target configuration and frame generator, later starts restore the settled rungs from `data\target-state.txt` instead of stepping again; the first run with a new configuration can still step.
 
-**Keep a minimum upscaler mode with a frame-rate target.** If the target trades too much detail for too little speed, choose Quality or Quality+ as your starting mode. Add this setting to `PascalVice.ini` beside the launcher before starting.
+**Keep a minimum upscaler mode with a frame-rate target.** If the target trades too much detail for too little speed, set the softest upscaling it may use. Add this line to `PascalVice.ini` beside the launcher before starting (after 0.9.27):
+
+```ini
+LARP_TARGET_LOWEST = balanced
+```
+
+It takes `quality`, `balanced` or `performance`. The target stops lowering the render scale there and goes on with the detail steps, such as LOD. It may settle below the frame rate you asked for. If **Upscaling** already starts at or below that mode, the target leaves the render scale alone. Remove the line to return to the default, which goes down to Ultra performance.
+
+On 0.9.27 and earlier, or to choose every step yourself, write the list of steps instead. It replaces the default render-scale and detail steps, so this one also skips the LOD changes:
 
 ```ini
 LARP_TARGET_LADDER = upscaler_mode=balanced;upscaler_mode=performance
 ```
 
-The target can step down to Performance. This list replaces the default render-scale and detail steps, so it skips Ultra performance and later changes such as lowering LOD. To stop at Balanced, use only `upscaler_mode=balanced`. The target may settle below the requested frame rate. Each render-scale change can still pause the picture.
-
-Remove the line to return to the default steps. Changing the list prevents the old settled settings from being restored on the next launch. For a fixed-quality comparison, turn **Frame-rate target** off.
+Each render-scale change can still pause the picture. For a fixed-quality comparison, turn **Frame-rate target** off.
 
 **Bright specks indoors by day.** These are floating dust lit too strongly. A limit on that light removed them in one motel room and is being tested; it is not in 0.9.22.
 

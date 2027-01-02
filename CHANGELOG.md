@@ -8,12 +8,19 @@ In the historical PascalVODKA numbering, 1.0.0-pv20 became 0.9.18 and 1.0.0-pv21
 
 Merged into `main` since 0.9.27; no release has been built from these yet.
 
+**Added**
+
+- `LARP_TARGET_LOWEST = balanced` (or `quality`, `performance`) in `PascalVice.ini` is the softest upscaling the
+  frame-rate target may choose; the detail steps still follow. Off by default (#203).
+
 **Changed**
 
 - Shader translation uses FxHash collections in structuring, wave-uniformity analysis, spill rewriting, bitcode optimization, lane pairing, and lowering (#177-#183, #186, #187, #190, #192, #196, #198). PR #200 extends this to descriptor-uniformity memoization and mesh-barrier and LDS-read tracking. PR #205 uses FxHash for liveness and scalar-copy tracking in the IR skip-removal pass. The shader I/O, per-lane bit analysis, scalar-value analysis and wave simulation passes also use FxHash (#207, #210, #213, #214). Unit-tested (`larp-shader`: 359 passed, 8 ignored); no in-game speedup measured.
 
 - Faster hash collections now cover shader half-view analysis (#220), GPU copyback (#223), and page and heap tracking (#224). Shader and GPU library suites passed. In-game performance is unmeasured.
 - DirectStorage scheduling, streaming diagnostics, and the async call registry use FxHash collections (#226–#228). The HLE library suite passed 845 tests, with 7 ignored.
+- The inline ray-tracing variant cache answers repeated lookups without an exclusive lock and uses FxHash (#233). The GPU library suite passed; no speedup measured.
+- FxHash collections also cover the shader emitter's interpolant map and read set (#237) and mesh export placement (#238). The shader library suite passed 359 tests, with 8 ignored. In-game performance is unmeasured.
 - Spill rewriting's replaced-value map (#239) and the constant-edge scan (#240) use FxHash. The shader library tests passed (359 passed, 8 ignored); no in-game speedup measured.
 - The texture handle registries used while mip levels stream use an FxHash-style hasher (#243). The engine tests passed (381 passed, 2 ignored, with lighting split on, see #245); no in-game speedup measured.
 - The translator's sets of shader hashes and fingerprints use an FxHash-style hasher (#246). The engine tests passed (381 passed, 2 ignored); no speedup measured in the translator.

@@ -309,6 +309,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_TARGET",
     "LARP_TARGET_FPS",
     "LARP_TARGET_FG",
+    "LARP_TARGET_LADDER",
+    "LARP_TARGET_LOWEST",
     "LARP_TARGET_SHOWN",
     "LARP_MESH_INDEXED",
     "LARP_SKIP_PIPELINES",
@@ -1424,7 +1426,7 @@ mod tests {
             "LARP_DUALSENSE", "LARP_HAPTICS_GAIN_DB", "LARP_HAPTICS_LOG", "LARP_PAD_EFFECTS_LOG", "LARP_PAD_SECONDS", "LARP_SDL_PATH",
             "LARP_AUDIO_ASYNC", "LARP_AUDIO_PRIORITY", "LARP_XMA_HOLD_MS", "LARP_XMA_REFILL",
             "LARP_CAR_DETAIL", "LARP_OBJECT_ROOM", "LARP_SPARE_JOBS", "LARP_STEADY_AREAS",
-            "LARP_PARACHUTE_GUARD", "LARP_TRACE_FOV", "larp_log", "PATH", "LARPX",
+            "LARP_PARACHUTE_GUARD", "LARP_TRACE_FOV", "LARP_TARGET_LADDER", "LARP_TARGET_LOWEST", "larp_log", "PATH", "LARPX",
             "LARP_SHADER_REPLACE", "VKD3D_CONFIG", "LARP_PRELOADX", "Larp_Pipeline_Blobs",
         ];
         let env = blob_env(vars.iter().rev().map(|k| (OsString::from(k), OsString::from("v"))));
