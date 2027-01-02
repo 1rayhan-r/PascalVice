@@ -32,10 +32,12 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 - Background cache file writing (#266), copyback buffer maps (#267), shader environment profiles (#268), translation tallies (#269) and lane tracking in shader structuring (#270) use faster hash collections. The GPU library tests (3088 passed, 107 ignored) and shader library tests (359 passed, 8 ignored) passed; no speedup measured.
 - The buffer-object ring counters and miss summaries use FxHash (#275). GPU library suite passed (3089 passed, 107 ignored); no in-game speedup measured.
 - Copy statistics (#277) and the card timing report (#279) use FxHash collections. GPU library suite passed (3089 passed, 107 ignored); no in-game speedup measured.
+- Faster hash collections also cover the translator's prepare and digest sets (#282), the overlay's glyph cache (#283), pipeline history (#287), descriptor heap retries (#288), native engine actions (#289), texture format lookups (#291), the shader emitter's site tables (#209), the DirectStorage inflate cache (#225) and the barrier diagnosis tables (#280). The library suites passed; no in-game speedup measured.
 
 **Fixed**
 
 - The picture's exposure waits until the title has finished counting the picture's brightness. The title itself has no barrier there, so a card that runs both at once can read empty counts and brighten the picture to white. `LARP_EXPOSURE_UAV_BARRIER = 0` turns the wait off. From Tequila's Classic renderer (nerofrizzy); the fault has not been reproduced on PascalVice.
+- The `diagnostics` build of the graphics library compiles again (#284). The shipped build does not include it.
 - The launcher updater now preserves an existing destination folder if it appears while a release is being staged.
 - The launcher updater checks the free space on its drive before downloading and says how much an update needs, instead of stopping partway on a full drive (#120).
 - The launcher updater removes the temporary folder of an earlier update that was cut off, for example by a power cut, once it is a day old (#120).
