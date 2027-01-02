@@ -194,7 +194,7 @@ mod tests {
     use super::super::computed_with_readers;
 
     fn old_read_only_as_halves(p: &Program, value: Value) -> bool {
-        let (mut used, mut seen, mut todo) = (false, HashSet::from_iter([value]), vec![value]);
+        let (mut used, mut seen, mut todo) = (false, std::collections::HashSet::from([value]), vec![value]);
         while let Some(value) = todo.pop() {
             for b in &p.blocks {
                 for phi in b.phis.iter().filter(|phi| phi.args.contains(&value)) {
