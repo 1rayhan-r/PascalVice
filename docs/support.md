@@ -36,7 +36,7 @@ For a manual upgrade from PascalVODKA, download and extract the new release into
 | Symptom | What to check or report |
 | --- | --- |
 | Does not launch or stays on shader preparation | Report whether it is a fresh or warmed cache, how long it ran, the last progress message, and relevant lines from `logs\last.log`. If using a CPU without AVX2, see the [legacy CPU guide](legacy-avx1-cpu.md) and check `logs\translate.log`. |
-| Freeze or exit with `0x887A0006` | Record exact time in the world, scene, driver, and whether **Hang workaround** was on. It is off by default, can cost about 16% FPS in the recorded 1080 Ti test, and is not a fix. If you can safely retry, add `LARP_D3D12_DRED = 1` to `PascalVice.ini` (`PascalVODKA.ini` in 0.9.22) and keep a redacted excerpt around the error. |
+| Freeze or exit with `0x887A0006` | Record exact time in the world, scene, driver, and whether **Hang workaround** was on. It is off by default, can cost about 16% FPS in the recorded 1080 Ti test, and is not a fix. If you can safely retry, add `LARP_D3D12_DRED = 1` to `PascalVice.ini` (`PascalVODKA.ini` in 0.9.22) and keep a redacted excerpt around the error. For indirect-draw stops, also set `LARP_LOG_INDIRECT_BARRIERS = 1`; the log then lists `ExecuteIndirect` sites whose arguments follow a compute dispatch without an intervening barrier ordering them. |
 | White specks or blue haze indoors | Report location, time of day, lighting preset, and matched captures if possible. No verified fix is available in 0.9.22. |
 | Lower FPS or changed image quality | Include output and render resolution, upscaler and mode, frame generation, and target FPS. Disable the frame-rate target for a fixed-settings comparison. Read the [benchmark protocol](benchmarking.md). |
 | Late textures, missing roads or freezes while driving | Storage streaming is the first thing to check. A hard drive can cause this even on a fast GPU; lower **Textures**, resolution and **Traffic and people** on 4 GB cards, and see [HDD storage and late textures](#hdd-storage-and-late-textures). |
@@ -76,7 +76,7 @@ Measured on a GTX 1080 Ti unless noted. Other cards can behave differently.
 
 **Long stops on the first start.** Some of the game's graphics pipelines are built the first time they are drawn, and the game waits for them. This can stop the picture for several seconds in a new install. It is much rarer once an install has drawn a place before.
 
-**Freezes with a frame-rate target.** Each time the target lowers the render scale, the picture can stand still for 1.1 to 1.4 seconds. Turn **Frame-rate target** off if this bothers you.
+**Freezes with a frame-rate target.** Each time the target lowers the render scale, the picture can stand still for 1.1 to 1.4 seconds. Turn **Frame-rate target** off if this bothers you. With the same target configuration and frame generator, later starts restore the settled rungs from `data\target-state.txt` instead of stepping again; the first run with a new configuration can still step.
 
 **Bright specks indoors by day.** These are floating dust lit too strongly. A limit on that light removed them in one motel room and is being tested; it is not in 0.9.22.
 
