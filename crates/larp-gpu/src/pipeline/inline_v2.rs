@@ -593,7 +593,7 @@ fn pairs(a: &[Choice], b: &[Choice]) -> Vec<[Choice; 2]> {
 // so releasing the last PSO also releases its container and derived DXIL.
 type Entry = Arc<Mutex<Result<Weak<Shader>, Reason>>>;
 #[derive(Default)]
-struct Variants(Mutex<std::collections::HashMap<([u8; 32], Choice), Entry>>);
+struct Variants(std::sync::RwLock<crate::host::FastMap<([u8; 32], Choice), Entry>>);
 impl Variants {
     fn get(
         &self,
@@ -601,13 +601,21 @@ impl Variants {
         choice: Choice,
         create: impl FnOnce() -> Result<Arc<Shader>, Reason>,
     ) -> Result<Arc<Shader>, Reason> {
-        let entry = self
+        let key = (identity, choice);
+        let existing = self
             .0
-            .lock()
+            .read()
             .unwrap_or_else(|e| e.into_inner())
-            .entry((identity, choice))
-            .or_insert_with(|| Arc::new(Mutex::new(Ok(Weak::new()))))
-            .clone();
+            .get(&key)
+            .cloned();
+        let entry = existing.unwrap_or_else(|| {
+            self.0
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .entry(key)
+                .or_insert_with(|| Arc::new(Mutex::new(Ok(Weak::new()))))
+                .clone()
+        });
         let mut slot = entry.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(live) = slot.as_ref().map_err(|r| *r)?.upgrade() {
             return Ok(live);
