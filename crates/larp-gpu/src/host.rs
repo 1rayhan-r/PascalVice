@@ -28383,11 +28383,14 @@ mod fed_prelude_tests {
     use std::sync::Arc;
 
     fn warp(_: HostUse) -> Result<SelectedDevice, DeviceFailure> {
+        use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_11_0;
         // SAFETY: create only the software device in this isolated process.
         unsafe {
             let adapter = CreateDXGIFactory1::<IDXGIFactory4>()?.EnumWarpAdapter::<IDXGIAdapter1>()?;
             let mut device = None;
-            D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_12_0, &mut device)?;
+            if D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_12_0, &mut device).is_err() {
+                D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_11_0, &mut device)?;
+            }
             let device = device.unwrap();
             enhanced_barriers(&device).map_err(|mut e| {
                 // Older runtimes can reject OPTIONS12 or lack List7.
