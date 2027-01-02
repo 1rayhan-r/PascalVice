@@ -401,6 +401,42 @@ fn verify(file: &Path, offer: &Offer) -> io::Result<File> {
     Ok(file)
 }
 
+/// A private folder beside the install: this, the process and the time in ns.
+const STAGING: &str = ".pascalvice-update-";
+/// How old a staging folder has to be before it counts as left behind. A
+/// download may take two hours, and on a network drive the process number
+/// says nothing about the PC that is updating.
+const LEFT_BEHIND: u128 = 24 * 60 * 60 * 1_000_000_000;
+
+/// The process and the time in the name of a staging folder.
+fn staging_name(name: &str) -> Option<(u32, u128)> {
+    let (process, time) = name.strip_prefix(STAGING)?.split_once('-')?;
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if !number(process) || !number(time) {
+        return None;
+    }
+    Some((process.parse().ok()?, time.parse().ok()?))
+}
+
+/// Removes what an update left beside the install when it was cut off, by a
+/// power cut for example: a ZIP, an unpacked release and copies of the saves.
+/// Only folders this updater named, from processes that are gone. An update
+/// goes on without this.
+fn clear_leftovers(parent: &Path, now: u128) {
+    for item in fs::read_dir(parent).into_iter().flatten().flatten() {
+        let name = item.file_name();
+        let Some((process, time)) = name.to_str().and_then(staging_name) else {
+            continue;
+        };
+        let folder = item
+            .metadata()
+            .is_ok_and(|m| m.is_dir() && m.file_attributes() & REPARSE == 0);
+        if folder && now.saturating_sub(time) > LEFT_BEHIND && crate::system::process_gone(process) {
+            let _ = fs::remove_dir_all(item.path());
+        }
+    }
+}
+
 struct Staging(PathBuf);
 impl Drop for Staging {
     fn drop(&mut self) {
@@ -426,13 +462,14 @@ pub fn install(from: &Folders, offer: &Offer) -> io::Result<PathBuf> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    check_room(from, offer, crate::system::free_space(parent))?;
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
+    clear_leftovers(parent, unique);
+    check_room(from, offer, crate::system::free_space(parent))?;
     let work = parent.join(format!(
-        ".pascalvice-update-{}-{unique}",
+        "{STAGING}{}-{unique}",
         std::process::id()
     ));
     fs::create_dir(&work)?;
@@ -776,6 +813,63 @@ mod tests {
         assert_eq!(why.kind(), io::ErrorKind::StorageFull);
         assert!(why.to_string().contains("about 301 MB free"), "{why}");
         assert!(why.to_string().contains("300 MB is free"), "{why}");
+    }
+
+    #[test]
+    fn only_old_folders_of_dead_updates_are_cleared() {
+        let t = temp();
+        let now = 10 * LEFT_BEHIND;
+        let old = now - LEFT_BEHIND - 1;
+        // Process numbers are multiples of four, so this one is never in use.
+        let dead = u32::MAX - 2;
+        assert!(crate::system::process_gone(dead));
+        assert!(!crate::system::process_gone(std::process::id()));
+        let left = t.0.join(format!("{STAGING}{dead}-{old}"));
+        fs::create_dir_all(left.join("new/data")).unwrap();
+        fs::write(left.join("new/data/save"), "copy").unwrap();
+        let keep = [
+            format!("{STAGING}{dead}-{}", now - LEFT_BEHIND),
+            format!("{STAGING}{dead}-{}", now + 1),
+            format!("{STAGING}{}-{old}", std::process::id()),
+            format!("{STAGING}{dead}-{old}-mine"),
+            format!("{STAGING}{dead}"),
+            format!("{STAGING}+{dead}-{old}"),
+            format!("{STAGING}-{old}"),
+            format!("my{STAGING}{dead}-{old}"),
+            "PascalVice-0.9.27".into(),
+        ];
+        for name in &keep {
+            fs::create_dir(t.0.join(name)).unwrap();
+        }
+        let file = t.0.join(format!("{STAGING}{dead}-{}", old - 1));
+        fs::write(&file, "a file").unwrap();
+        clear_leftovers(&t.0, now);
+        assert!(!left.exists());
+        for name in &keep {
+            assert!(t.0.join(name).is_dir(), "{name}");
+        }
+        assert!(file.is_file());
+    }
+
+    #[test]
+    fn a_link_named_like_a_leftover_is_not_followed_or_removed() {
+        let t = temp();
+        let target = t.0.join("target");
+        fs::create_dir(&target).unwrap();
+        fs::write(target.join("save"), "original").unwrap();
+        let link = t.0.join(format!("{STAGING}{}-1", u32::MAX - 2));
+        // A junction needs no special rights, unlike a symbolic link.
+        let made = Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([&link, &target])
+            .stdout(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(made.success());
+        clear_leftovers(&t.0, 10 * LEFT_BEHIND);
+        assert!(fs::symlink_metadata(&link).is_ok());
+        assert_eq!(fs::read_to_string(target.join("save")).unwrap(), "original");
+        fs::remove_dir(&link).unwrap();
     }
 
     #[test]
