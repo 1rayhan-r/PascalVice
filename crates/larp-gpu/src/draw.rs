@@ -11153,6 +11153,9 @@ impl State {
             list.bump_indirect_epoch();
         }
         crate::barriers::before_dispatch(list);
+        if p.indirect.exposure_sums {
+            crate::barriers::before_exposure_sums(list);
+        }
         crate::barriers::audit_compute_write(list, "compute dispatch");
         match p.group_base {
             Some((param, dword)) if x > crate::indirect::PART => {
@@ -17698,6 +17701,9 @@ impl State {
         });
         if kind == DISPATCH {
             crate::barriers::before_dispatch(list);
+        }
+        if kind == DISPATCH && p.indirect.exposure_sums {
+            crate::barriers::before_exposure_sums(list);
         }
         // SAFETY: an open list with everything set; the scratch buffer and
         // host copies are kept alive by the list, and the signature is cached on `self.last_sig`.

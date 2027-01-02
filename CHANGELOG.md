@@ -35,6 +35,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
 
 **Fixed**
 
+- The picture's exposure waits until the title has finished counting the picture's brightness. The title itself has no barrier there, so a card that runs both at once can read empty counts and brighten the picture to white. `LARP_EXPOSURE_UAV_BARRIER = 0` turns the wait off. From Tequila's Classic renderer (nerofrizzy); the fault has not been reproduced on PascalVice.
 - The launcher updater now preserves an existing destination folder if it appears while a release is being staged.
 - The launcher updater checks the free space on its drive before downloading and says how much an update needs, instead of stopping partway on a full drive (#120).
 - The launcher updater removes the temporary folder of an earlier update that was cut off, for example by a power cut, once it is a day old (#120).

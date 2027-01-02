@@ -2737,6 +2737,29 @@ pub(crate) fn before_dispatch(list: &HostList) {
     }
 }
 
+/// The title's own shader writes before the exposure sums, done before they
+/// are read ([`before_exposure_sums`]).
+const EXPOSURE_WAIT: Global = Global {
+    sync: [SYNC_COMPUTE_SHADING; 2],
+    access: [ACCESS_UNORDERED_ACCESS, ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE],
+};
+
+/// Right before the program that sums the exposure's histogram
+/// ([`crate::indirect::EXPOSURE_SUMS`]), direct or indirect. The title empties
+/// the histogram and fills it with no barrier in between; a card that runs both
+/// at once can leave it empty, and the picture brightens to white. On unless
+/// `LARP_EXPOSURE_UAV_BARRIER=0`. From Tequila's Classic (nerofrizzy, c53f05a4),
+/// after larp-more-better v0.6.1.
+pub(crate) fn before_exposure_sums(list: &HostList) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *ON.get_or_init(|| crate::draw::opt_flag("LARP_EXPOSURE_UAV_BARRIER")) {
+        list.flush_pending_barriers();
+        record(&list.list7, &[EXPOSURE_WAIT], &[]);
+        #[cfg(feature = "diagnostics")]
+        recorded(list, stats::SITE_SYNC);
+    }
+}
+
 /// What `crate::barriers` keeps of a host list's draws and barrier calls
 /// (`crate::host::HostList::barrier_marks`), for the list numbered `id`
 /// ([`HostList::id`]): taken anew when the number is not the list's now.
@@ -3306,6 +3329,9 @@ mod tests {
             assert_eq!(after.matches(command).count(), 2, "{name}");
             // Nothing may bind another pipeline or record in between.
             assert!(!after.contains("self.bind("), "{name}");
+            // The exposure's wait stands between the two.
+            let (wait, _) = after.split_once(command).unwrap();
+            assert!(wait.contains("crate::barriers::before_exposure_sums(list);"), "{name}");
         }
     }
 
