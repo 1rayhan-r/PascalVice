@@ -39,6 +39,7 @@ Merged into `main` since 0.9.27; no release has been built from these yet.
   pending. Not merged.
 - Repository moderation guard for malware lures and prompt injection (draft PR #54): deterministic scanner with unit
   tests; not enabled and not merged.
+- Native mesh shaders on Turing (draft PR #195): opt-in `LARP_MESH_PROXY = 0` uses the system D3D12 runtime instead of the bundled mesh emulation proxy. The default is unchanged. Unit tests pass; a GTX 1660 Super run is still needed.
 
 ## 0.9.27 (2 January 2027)
 

@@ -36,11 +36,17 @@ For a manual upgrade from PascalVODKA, download and extract the new release into
 | Symptom | What to check or report |
 | --- | --- |
 | Does not launch or stays on shader preparation | Report whether it is a fresh or warmed cache, how long it ran, the last progress message, and relevant lines from `logs\last.log`. If using a CPU without AVX2, see the [legacy CPU guide](legacy-avx1-cpu.md) and check `logs\translate.log`. |
-| Freeze or exit with `0x887A0006` | Record exact time in the world, scene, driver, and whether **Hang workaround** was on. It is off by default, can cost about 16% FPS in the recorded 1080 Ti test, and is not a fix. If you can safely retry, add `LARP_D3D12_DRED = 1` to `PascalVice.ini` (`PascalVODKA.ini` in 0.9.22) and keep a redacted excerpt around the error. For indirect-draw stops, also set `LARP_LOG_INDIRECT_BARRIERS = 1`; the log then lists `ExecuteIndirect` sites whose arguments follow a compute dispatch without an intervening barrier ordering them. |
+| Freeze or exit with `0x887A0006` | Record exact time in the world, scene, driver, and whether **Hang workaround** was on. It is off by default, can cost about 16% FPS in the recorded 1080 Ti test, and is not a fix. If you can safely retry, add `LARP_D3D12_DRED = 1` to `PascalVice.ini` (`PascalVODKA.ini` in 0.9.22) and keep a redacted excerpt around the error. For indirect-draw stops, see [Indirect-draw hang capture](#indirect-draw-hang-capture-0927-and-later). |
 | White specks or blue haze indoors | Report location, time of day, lighting preset, and matched captures if possible. No verified fix is available in 0.9.22. |
 | Lower FPS or changed image quality | Include output and render resolution, upscaler and mode, frame generation, and target FPS. Disable the frame-rate target for a fixed-settings comparison. Read the [benchmark protocol](benchmarking.md). |
 | Late textures, missing roads or freezes while driving | Storage streaming is the first thing to check. A hard drive can cause this even on a fast GPU; lower **Textures**, resolution and **Traffic and people** on 4 GB cards, and see [HDD storage and late textures](#hdd-storage-and-late-textures). |
 | Unsupported GPU | A GTX 1080 Ti result does not generalise to every GPU. The RX 580 and other GPUs without enhanced barriers are not supported by 0.9.22. |
+
+### Indirect-draw hang capture (0.9.27 and later)
+
+For stops near `ExecuteIndirect` or BatchCull, add `LARP_LOG_INDIRECT_BARRIERS = 1` to `PascalVice.ini` before launch. Check `logs\last.log` for `indirect barrier audit: on` to confirm it took effect. If the hang recurs, keep a redacted excerpt with the `indirect barrier audit:` warnings, the nearby device error, and any DRED breadcrumbs. If the audit was on but printed no warnings, say so.
+
+The audit tracks ordering per command list. A warning means a compute dispatch occurred after the last barrier that orders indirect arguments on that list. It does not prove the dispatch wrote that particular buffer or caused the hang. This switch logs diagnostics; it does not change barrier behavior.
 
 ### HDD storage and late textures
 
