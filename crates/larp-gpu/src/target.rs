@@ -102,6 +102,10 @@ struct Target {
     /// Frame generation's multiplier at the start (1: off), when the target
     /// is for the pictures shown; `None` for a rendered target.
     shown_from: Option<u32>,
+    /// The largest multiplier the generator can show, once known
+    /// ([`crate::dlssfg::most_multiplier`]); a requested multiplier above it
+    /// is clamped so the target does not aim at pictures never shown.
+    shown_most: Option<u32>,
     ladder: Vec<(String, String)>,
     /// Rungs taken, from the top of the ladder.
     taken: usize,
@@ -192,7 +196,10 @@ impl Target {
     /// taken: with frame generation's multiplier then, for a shown target.
     fn want_at(&self, taken: usize) -> f64 {
         match self.shown_from {
-            Some(from) => self.want_us * f64::from(multiplier_at(&self.ladder, taken, from)) / f64::from(from),
+            Some(from) => {
+                let multiplier = multiplier_at(&self.ladder, taken, from).min(self.shown_most.unwrap_or(u32::MAX));
+                self.want_us * f64::from(multiplier) / f64::from(from)
+            }
             None => self.want_us,
         }
     }
@@ -229,6 +236,7 @@ fn start(now: Instant) {
     *TARGET.lock().unwrap_or_else(PoisonError::into_inner) = Some(Target {
         want_us,
         shown_from,
+        shown_most: None,
         ladder,
         taken: 0,
         from: now,
@@ -312,10 +320,12 @@ pub fn presented(dt_us: u32, now: Instant) {
     if t.shown_from.is_some() && !t.fitted {
         if let Some(most) = crate::dlssfg::most_multiplier() {
             t.fitted = true;
+            t.shown_most = Some(most);
             let dropped = fit_frame_rungs(&mut t.ladder, t.taken, most);
-            if dropped > 0 {
+            let asked = t.shown_from.unwrap_or(1);
+            if dropped > 0 || asked > most {
                 tracing::info!(
-                    "frame-rate target: frame generation here shows at most {most}x; {dropped} frame generation rung(s) left out, {} rungs",
+                    "frame-rate target: frame generation here shows at most {most}x; asked {asked}x, {dropped} frame generation rung(s) left out, {} rungs",
                     t.ladder.len()
                 );
             }
@@ -389,7 +399,7 @@ mod tests {
         // 120 shown from 2x: 60 rendered wanted; at 3x, 40; at 4x, 30.
         let mut ladder = frame_rungs(2);
         ladder.extend(super::ladder(None, Some(0.8)));
-        let t = Target { want_us: 1e6 * 2.0 / 120.0, shown_from: Some(2), ladder, taken: 0, from: Instant::now(), times: Vec::new(), drawn: 0, lost: None, skipped: 0, fitted: true };
+        let t = Target { want_us: 1e6 * 2.0 / 120.0, shown_from: Some(2), shown_most: Some(4), ladder, taken: 0, from: Instant::now(), times: Vec::new(), drawn: 0, lost: None, skipped: 0, fitted: true };
         assert!((t.want_at(0) - 1e6 / 60.0).abs() < 1.0);
         assert!((t.want_at(1) - 1e6 / 40.0).abs() < 1.0);
         assert!((t.want_at(2) - 1e6 / 30.0).abs() < 1.0);
@@ -450,6 +460,71 @@ mod tests {
         let mut ladder = frame_rungs(2);
         fit_frame_rungs(&mut ladder, 0, 2);
         assert_eq!(multiplier_at(&ladder, ladder.len(), 2), 2);
+    }
+
+    #[test]
+    fn shown_target_clamps_to_the_multiplier_the_generator_shows() {
+        let base = super::ladder(None, Some(0.8));
+        // Asked for 3x on MVFG/FSR (2x at most): the 4x rung is left out and
+        // the shown target aims at 2x (60 shown from 2x -> 33.3 ms rendered),
+        // not at the requested 3x (50 ms), which the generator never shows.
+        let mut ladder = frame_rungs(3);
+        ladder.extend(base.clone());
+        let dropped = fit_frame_rungs(&mut ladder, 0, 2);
+        assert_eq!(dropped, 1);
+        let t = Target {
+            want_us: 1e6 * 3.0 / 60.0,
+            shown_from: Some(3),
+            shown_most: Some(2),
+            ladder,
+            taken: 0,
+            from: Instant::now(),
+            times: Vec::new(),
+            drawn: 0,
+            lost: None,
+            skipped: 0,
+            fitted: true,
+        };
+        assert!((t.want_at(0) - 1e6 * 2.0 / 60.0).abs() < 1.0);
+        assert_eq!(judge(50_000.0, t.want_at(0), t.want_at(0), 0, t.ladder.len()), Step::Down);
+
+        // Asked for 4x on a 2x generator: there is no rung above it to drop,
+        // yet the requested start multiplier must still be clamped to 2x.
+        let ladder = super::ladder(None, Some(0.8));
+        let t = Target {
+            want_us: 1e6 * 4.0 / 60.0,
+            shown_from: Some(4),
+            shown_most: Some(2),
+            ladder,
+            taken: 0,
+            from: Instant::now(),
+            times: Vec::new(),
+            drawn: 0,
+            lost: None,
+            skipped: 0,
+            fitted: true,
+        };
+        assert!((t.want_at(0) - 1e6 * 2.0 / 60.0).abs() < 1.0);
+
+        // Asked for 3x on a 4x generator: 3x counts as 3x, and its 4x rung
+        // still counts as 4x.
+        let mut ladder = frame_rungs(3);
+        ladder.extend(base);
+        let t = Target {
+            want_us: 1e6 * 3.0 / 60.0,
+            shown_from: Some(3),
+            shown_most: Some(4),
+            ladder,
+            taken: 0,
+            from: Instant::now(),
+            times: Vec::new(),
+            drawn: 0,
+            lost: None,
+            skipped: 0,
+            fitted: true,
+        };
+        assert!((t.want_at(0) - 1e6 * 3.0 / 60.0).abs() < 1.0);
+        assert!((t.want_at(1) - 1e6 * 4.0 / 60.0).abs() < 1.0);
     }
 
     #[test]
