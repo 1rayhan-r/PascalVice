@@ -1574,8 +1574,23 @@ pub(crate) fn without_skips(p: &Program, deep: bool) -> Option<Program> {
                 Exit::End | Exit::Indirect => (false, Vec::new()),
             }
         };
+        #[derive(Default)]
+        struct Fx(u64);
+        impl std::hash::Hasher for Fx {
+            #[inline]
+            fn finish(&self) -> u64 {
+                self.0
+            }
+            #[inline]
+            fn write(&mut self, bytes: &[u8]) {
+                for &b in bytes {
+                    self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+                }
+            }
+        }
+        type FastSet<K> = HashSet<K, std::hash::BuildHasherDefault<Fx>>;
         let decided_cycle = |start: State| -> bool {
-            let mut seen: HashSet<State> = HashSet::new();
+            let mut seen: FastSet<State> = FastSet::default();
             let mut work = vec![start];
             let mut budget = 20_000u32;
             while let Some(start) = work.pop() {
@@ -1610,8 +1625,8 @@ pub(crate) fn without_skips(p: &Program, deep: bool) -> Option<Program> {
             false
         };
         let any_cycle = |start: State| -> bool {
-            let mut visiting = HashSet::new();
-            let mut finished = HashSet::new();
+            let mut visiting: FastSet<State> = FastSet::default();
+            let mut finished: FastSet<State> = FastSet::default();
             let mut work = vec![(false, start)];
             let mut budget = 20_000u32;
             while let Some((leaving, state)) = work.pop() {
