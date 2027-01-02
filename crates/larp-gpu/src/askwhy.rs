@@ -147,7 +147,7 @@ pub(crate) use on::*;
 #[cfg(feature = "diagnostics")]
 mod on {
     use std::cell::RefCell;
-    use std::collections::{HashMap, HashSet};
+    use crate::host::{FastMap as HashMap, FastSet as HashSet};
     use std::sync::{Mutex, OnceLock};
 
     use super::{Ask, WHO_WORDS, WHOS, Who};
@@ -756,7 +756,7 @@ mod on {
         // Rows by (reservation, who), most asking time first.
         let mut rows: Vec<((usize, Who), Row)> = rows.into_iter().collect();
         rows.sort_by(|a, b| b.1.ask_us.cmp(&a.1.ask_us).then(b.1.units.cmp(&a.1.units)));
-        let mut names: HashMap<usize, String> = HashMap::new();
+        let mut names: HashMap<usize, String> = HashMap::default();
         let mut name = |base: usize| names.entry(base).or_insert_with(|| crate::regions::describe(base)).clone();
         for ((base, who), r) in &rows {
             tracing::debug!(
@@ -921,7 +921,7 @@ mod on {
             in_class: u64,
             left: std::collections::BTreeMap<&'static str, u64>,
         }
-        let mut groups: HashMap<(usize, Option<Kind>), Group> = HashMap::new();
+        let mut groups: HashMap<(usize, Option<Kind>), Group> = HashMap::default();
         for (_, c) in &copies {
             let d = c.at_start.flatten();
             let g = groups.entry((c.base, d.map(|d| d.kind()))).or_default();
